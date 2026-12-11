@@ -44,14 +44,9 @@
       "$id": { "$i": { ".write": "auth != null && !data.exists()" } }
     },
     "inbox": {
-      ".read": "auth != null",
+      ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
       ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
       "$id": { ".write": "auth != null && !data.exists() && newData.child('who').exists() && (newData.child('status').val() === 'auto' || newData.child('status').val() === 'wait')" }
-    },
-    "pubchunks": {
-      ".read": "auth != null",
-      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
-      "$id": { "$i": { ".write": "auth != null && !data.exists()" } }
     },
     "inchunks": {
       ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",

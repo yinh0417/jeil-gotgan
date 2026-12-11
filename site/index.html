@@ -263,6 +263,20 @@
   .inbox-act { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .inbox-act select { width:auto; min-width:150px; min-height:40px; height:40px; padding:4px 8px; font-size:15px; }
   .inbox-act button { height:40px; padding:0 12px; font-size:15px; }
+  .send-box { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; background:var(--card); border:1px solid var(--hair); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .send-box .grow { flex:1 1 240px; }
+  .send-box b { font-size:19px; font-weight:600; }
+  .send-box .note { margin:4px 0 0; }
+  .send-box button { height:48px; padding:0 24px; font-size:17px; }
+  .box-help { margin:0 0 16px; }
+  .box-file { flex-wrap:wrap; }
+  .box-file .nm small { display:block; }
+  .box-file .nm small.why { color:var(--bad); }
+  .box-file .tag-auto { color:var(--roof-ink); }
+  .box-act { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .box-act select { width:auto; min-width:140px; height:40px; min-height:40px; padding:4px 8px; font-size:15px; }
+  .box-act button { height:40px; padding:0 12px; font-size:15px; }
+  .inbox .box-file { border-top:1px solid var(--hair); }
   .dir-add button { flex:none; height:44px; }
   /* 휴대폰: 글자는 크게 두고, 여백과 단추 옆 여유만 줄여 한 줄에 더 들어가게 */
   @media (max-width: 520px) {
@@ -335,6 +349,7 @@
   <nav class="tabs">
     <button type="button" data-tab="lib" class="on">자료실</button>
     <button type="button" data-tab="sub">제출하기<span id="sub-badge" class="cnt-badge hidden"></span></button>
+    <button type="button" data-tab="box" id="tab-box" class="hidden">제출함<span id="box-badge" class="cnt-badge hidden"></span></button>
     <button type="button" data-tab="dir" id="tab-dir" class="hidden">폴더 관리</button>
   </nav>
   <main>
@@ -362,7 +377,10 @@
       </div>
     </div>
 
+    <div id="view-box" class="hidden"><div id="box"></div></div>
+
     <div id="view-sub" class="hidden">
+      <div id="send-box" class="send-box hidden"><div class="grow"><b>자료 제출하기</b><p class="note">파일을 고르면 교무운영부 제출함으로 갑니다. 여러 개를 한꺼번에 낼 수 있습니다.</p></div><button type="button" id="send-lib">제출하기</button></div>
       <div id="sub-admin" class="hidden"><button id="a-item" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></svg>새 제출 항목</button></div>
       <div id="sub"></div>
     </div>
@@ -376,8 +394,7 @@
       <div class="links" id="links"></div>
     </div>
 
-    <h2 class="sec"><span class="grow">자료실</span><button type="button" id="send-lib" class="sub">자료 보내기</button></h2>
-    <div id="inbox-box"></div>
+    <h2 class="sec">자료실</h2>
     <div id="lib"></div>
     </div>
   </main>
@@ -559,7 +576,7 @@
     listen('links', function (v) { S.links = v; ready(); });
     listen('settings', function (v) { S.settings = v; ready(); });
     listen('groups', function (v) { S.groups = v; ready(); });
-    var ib = db.ref('inbox'); ib.on('value', function (s) { S.inbox = s.val() || {}; if (S.loaded >= need) render(); }, function () { S.inbox = {}; }); refs.push(ib);
+    if (S.admin) { var ib = db.ref('inbox'); ib.on('value', function (s) { S.inbox = s.val() || {}; if (S.loaded >= need) render(); }, function () { S.inbox = {}; }); refs.push(ib); }
   });
 
   function afterLoad() {
@@ -625,7 +642,7 @@
   function setTab(t) {
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
-    show('view-lib', t === 'lib'); show('view-sub', t === 'sub'); show('view-dir', t === 'dir'); show('admin-bar', S.admin && t === 'lib');
+    show('view-lib', t === 'lib'); show('view-sub', t === 'sub'); show('view-dir', t === 'dir'); show('view-box', t === 'box'); show('admin-bar', S.admin && t === 'lib');
     S.subSig = ''; render(); window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function (b) { b.onclick = function () { setTab(b.getAttribute('data-tab')); }; });
@@ -644,7 +661,8 @@
 
   function render() {
     if ($('app').classList.contains('hidden')) return;
-    if (!S.admin && S.tab === 'dir') return setTab('lib');
+    if (!S.admin && (S.tab === 'dir' || S.tab === 'box')) return setTab('lib');
+    show('tab-box', S.admin); show('send-box', !S.admin);
     show('admin-badge', S.admin); show('admin-bar', S.admin && (S.tab || 'lib') === 'lib'); show('sub-admin', S.admin); show('tab-dir', S.admin);
     renderSub();
     renderDir();
@@ -671,7 +689,7 @@
     }
 
     // 자료실
-    renderInbox();
+    renderBox();
     var q = S.q, files = sorted(allFiles(), function (a, b) { return (b.at || 0) - (a.at || 0); });
     var folders = sorted(S.folders, function (a, b) { return (a.order || 0) - (b.order || 0); });
     var html = folders.map(function (f) {
@@ -686,8 +704,7 @@
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
         return '<div class="file"><div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
           size(x.size) + ' · ' + day(x.at) + (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') +
-          (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + ((x.src === 'pub' || x.from) ? ' · <span class="tag-from">' + h(x.who || x.from) + ' 보냄</span>' : '') + '</small></div>' +
-          (S.admin && x.src === 'pub' ? '<button type="button" class="sub" data-inmove="' + x.id + '">옮기기</button>' : '') +
+          (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + '</small></div>' +
           '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>' +
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
       }).join('');
@@ -710,10 +727,9 @@
 
   // 단추 눌림 한곳에서 처리
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest && ev.target.closest('[data-get],[data-inmove],[data-open],[data-delfile],[data-up],[data-uplock],[data-updrive],[data-ren],[data-delfolder],[data-dellink]');
+    var t = ev.target.closest && ev.target.closest('[data-get],[data-open],[data-delfile],[data-up],[data-uplock],[data-updrive],[data-ren],[data-delfolder],[data-dellink]');
     if (!t) return;
     if (t.hasAttribute('data-open')) { var df = S.files[t.getAttribute('data-open')]; if (df && /^https:\/\//.test(df.drive)) window.open(df.drive, '_blank', 'noopener'); return; }
-    if (t.hasAttribute('data-inmove')) return moveIn(t.getAttribute('data-inmove'));
     if (t.hasAttribute('data-updrive')) return addDrive(t.getAttribute('data-updrive'));
     if (t.hasAttribute('data-dellink')) { ev.preventDefault(); return delLink(t.getAttribute('data-dellink')); }
     if (t.hasAttribute('data-get')) return download(t.getAttribute('data-get'));
@@ -736,7 +752,7 @@
   }
   function download(id) {
     var f = allFiles()[id]; if (!f || busy) return;
-    var cbase = f.src === 'pub' ? 'pubchunks/' : 'chunks/';
+    var cbase = 'chunks/';
     var pwP = f.locked ? askGroupPw(f.group) : Promise.resolve('');
     pwP.then(function (pw) {
       if (f.locked && !pw) return;
@@ -857,8 +873,7 @@
     var f = allFiles()[id]; if (!f) return;
     confirmBox('파일 지우기', '"' + f.name + '"을(를) 지울까요? 되돌릴 수 없습니다.', '지우기').then(function (yes) {
       if (!yes) return;
-      (f.src === 'pub' ? db.ref('inbox/' + id).remove().then(function () { return db.ref('pubchunks/' + id).remove(); })
-        : db.ref('library/files/' + id).remove().then(function () { return db.ref('chunks/' + id).remove(); }))
+      db.ref('library/files/' + id).remove().then(function () { return db.ref('chunks/' + id).remove(); })
         .then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
     });
   }
@@ -1479,8 +1494,8 @@
 
   /* ================= 교직원 자료 보내기 + 자동 분류 =================
      교직원이 보낸 파일을 이 기기에서 열어 글자를 읽고, 폴더 이름과 분류 낱말에 맞춰 점수를 매긴다.
-     점수가 뚜렷하면 바로 그 폴더에 넣고(inbox status auto, pubchunks),
-     애매하거나 개인정보 낱말이 보이면 관리자 승인 대기로 보낸다(status wait, inchunks: 관리자만 읽음). */
+     점수가 뚜렷하면 관리자 제출함의 그 폴더에 넣고(inbox status auto),
+     애매하거나 개인정보 낱말이 보이면 "확인 필요"로 둔다(status wait). 파일은 모두 inchunks(관리자만 읽음). */
   var KW = {
     '제규정': '규정,규칙,학칙,지침,내규,세칙,개정안,조례,운영규정',
     '학적': '학적,전입,전출,전학,편입,휴학,자퇴,제적,복학,재입학,학업중단,위탁,학적변동',
@@ -1597,36 +1612,28 @@
     return p.catch(function () { return ''; }).then(function (t) { return String(t || '').slice(0, 300000); });
   }
 
-  // ---- 보낸 자료를 자료실에 합쳐 보이기 ----
+  // ---- 제출함: 교직원이 낸 파일은 자료실과 섞지 않고 관리자만 본다 (inbox + inchunks) ----
   function inboxList(st) { return sorted(S.inbox || {}, function (a, b) { return (b.at || 0) - (a.at || 0); }).filter(function (x) { return !st || x.status === st; }); }
-  function allFiles() {
-    var o = {}; Object.keys(S.files).forEach(function (k) { o[k] = S.files[k]; });
-    inboxList('auto').forEach(function (x) { x.src = 'pub'; o[x.id] = x; });
-    return o;
-  }
+  function allFiles() { return S.files; }
 
-  // ---- 교직원: 자료 보내기 ----
+  // ---- 교직원: 제출하기 ----
   $('send-lib').onclick = function () {
     if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
-    if (!folderList().length) return toast('아직 자료실 폴더가 없습니다.');
-    modal({ title: '자료실에 자료 보내기', text: '파일을 고르면 이 기기에서 내용을 읽어 맞는 폴더에 넣습니다.\n어느 폴더인지 애매하거나 개인정보가 보이는 파일은 교무운영부가 확인한 뒤 올라갑니다.\n한 파일은 10MB까지입니다.', ok: '파일 고르기' })
-      .then(function (v) { if (v) pickMany(sendFiles); });
+    pickMany(sendFiles);
   };
   function sendFiles(list) {
     var big = list.filter(function (f) { return f.size > MAX; }), ok = list.filter(function (f) { return f.size <= MAX; });
-    if (!ok.length) return toast('10MB가 넘어 보낼 수 없습니다. 큰 파일은 교무운영부에 구글 드라이브 링크로 알려 주세요.', 6000);
+    if (!ok.length) return toast('10MB가 넘어 낼 수 없습니다. 큰 파일은 교무운영부에 구글 드라이브 링크로 알려 주세요.', 6000);
     busy = true;
-    var results = [];
+    var sent = [], bad = [];
     (function one(i) {
       if (i >= ok.length) {
         busy = false; prog(null);
-        var auto = results.filter(function (r) { return r.status === 'auto'; }), wait = results.filter(function (r) { return r.status === 'wait'; }), bad = results.filter(function (r) { return r.err; });
         var lines = [];
-        if (auto.length) lines.push('바로 넣은 자료\n' + auto.map(function (r) { return '· ' + r.name + ' → ' + r.folderName; }).join('\n'));
-        if (wait.length) lines.push('교무운영부 확인 후 올라갈 자료\n' + wait.map(function (r) { return '· ' + r.name + ' (' + r.reason + ')'; }).join('\n'));
-        if (bad.length) lines.push('보내지 못한 자료\n' + bad.map(function (r) { return '· ' + r.name + ': ' + r.err; }).join('\n'));
-        if (big.length) lines.push('10MB가 넘어 보내지 않은 자료\n' + big.map(function (f) { return '· ' + f.name; }).join('\n'));
-        modal({ title: '보냈습니다', text: lines.join('\n\n'), cancel: false, ok: '확인' });
+        if (sent.length) lines.push('낸 파일 ' + sent.length + '개\n' + sent.map(function (n) { return '· ' + n; }).join('\n'));
+        if (bad.length) lines.push('내지 못한 파일\n' + bad.join('\n'));
+        if (big.length) lines.push('10MB가 넘어 내지 않은 파일\n' + big.map(function (f) { return '· ' + f.name; }).join('\n'));
+        modal({ title: sent.length ? '제출했습니다' : '제출하지 못했습니다', text: lines.join('\n\n'), cancel: false, ok: '확인' });
         return;
       }
       var file = ok[i], label = '(' + (i + 1) + '/' + ok.length + ') "' + file.name + '"';
@@ -1634,76 +1641,68 @@
       file.arrayBuffer().then(function (buf) {
         var bytes = new Uint8Array(buf);
         return readText(file, bytes).then(function (text) {
-          var c = classify(file.name, text);
-          var id = db.ref('inbox').push().key, base = (c.status === 'auto' ? 'pubchunks/' : 'inchunks/') + id;
+          var c = classify(file.name, text), id = db.ref('inbox').push().key;
           return sha(bytes).then(function (hx) {
-            return putChunks(base, bytes, label).then(function (n) {
-              var rec = { name: file.name, size: file.size, type: file.type || '', chunks: n, sha: hx, who: me(), at: firebase.database.ServerValue.TIMESTAMP,
-                status: c.status, folder: c.folder || '', reason: c.reason, cands: c.top.map(function (x) { return x.id; }).join(',') };
-              return db.ref('inbox/' + id).set(rec).then(function () {
-                if (c.status === 'auto') S.open[c.folder] = true;
-                results.push({ name: file.name, status: c.status, reason: c.reason, folderName: (S.folders[c.folder] || {}).name || '' });
-              });
+            return putChunks('inchunks/' + id, bytes, label).then(function (n) {
+              return db.ref('inbox/' + id).set({ name: file.name, size: file.size, type: file.type || '', chunks: n, sha: hx, who: me(), at: firebase.database.ServerValue.TIMESTAMP,
+                status: c.status, folder: c.folder || '', reason: c.reason, cands: c.top.map(function (x) { return x.id; }).join(',') });
             });
           });
         });
-      }).catch(function (e) { results.push({ name: file.name, err: e.message || fail(e) }); }).then(function () { one(i + 1); });
+      }).then(function () { sent.push(file.name); }, function (e) { bad.push('· ' + file.name + ': ' + (e.message || fail(e))); }).then(function () { one(i + 1); });
     })(0);
   }
 
-  // ---- 승인 대기(관리자) / 확인 중(교직원) 표시 ----
-  function renderInbox() {
-    var box = $('inbox-box'), wait = inboxList('wait');
-    if (!S.admin) {
-      var mineW = wait.filter(function (x) { return x.who === me(); });
-      box.innerHTML = mineW.length ? '<p class="note inbox-mine">' + ico('inbox') + ' 내가 보낸 자료 ' + mineW.length + '건이 교무운영부 확인을 기다리고 있습니다.</p>' : '';
-      return;
-    }
-    if (!wait.length) { box.innerHTML = ''; return; }
-    var opts = folderList();
-    box.innerHTML = '<div class="inbox"><div class="inbox-hd">' + ico('inbox') + '<b>승인 대기 ' + wait.length + '건</b><span class="note">교직원이 보낸 자료 중 자동으로 넣지 못한 것입니다. 폴더를 고르고 승인하면 자료실에 올라갑니다.</span></div>' +
-      wait.map(function (x) {
-        var cands = String(x.cands || '').split(',').filter(Boolean);
-        return '<div class="inbox-row"><div class="nm"><b>' + h(x.name) + '</b><small>' + h(x.who || '') + ' · ' + day(x.at) + ' · ' + size(x.size) + '</small>' +
-          '<small class="why">' + h(x.reason || '') + '</small></div>' +
-          '<div class="inbox-act"><select data-inpick="' + x.id + '" aria-label="넣을 폴더">' +
-          '<option value="">폴더 고르기</option>' + opts.map(function (f) { return '<option value="' + f.id + '"' + (f.id === (x.folder || cands[0]) ? ' selected' : '') + '>' + h(f.name) + (cands.indexOf(f.id) >= 0 ? ' (추천)' : '') + '</option>'; }).join('') +
-          '</select><button type="button" data-inok="' + x.id + '">' + ico('check') + '승인</button>' +
-          '<button type="button" class="sub" data-inget="' + x.id + '">' + ico('download') + '받아 보기</button>' +
-          '<button type="button" class="sub" data-indel="' + x.id + '">돌려보내기</button></div></div>';
-      }).join('') + '</div>';
+  // ---- 관리자: 제출함 (자료실과 같은 폴더, 1차 분류 결과) ----
+  S.boxOpen = {};
+  function boxRow(x, wait) {
+    var cands = String(x.cands || '').split(',').filter(Boolean);
+    var sel = '<select data-boxpick="' + x.id + '" aria-label="넣을 폴더"><option value="">폴더 고르기</option>' + folderList().map(function (f) {
+      return '<option value="' + f.id + '"' + (f.id === x.folder ? ' selected' : '') + '>' + h(f.name) + (cands.indexOf(f.id) >= 0 ? ' (추천)' : '') + '</option>'; }).join('') + '</select>';
+    return '<div class="file box-file"><div class="ic">' + icon(x.name) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' + h(x.who || '') + ' · ' + day(x.at) + ' · ' + size(x.size) +
+      (x.status === 'auto' ? ' · <span class="tag-auto">자동 분류</span>' : '') + (isNew(x.at) ? ' · <span class="tag-new">새 제출</span>' : '') + '</small>' +
+      (wait ? '<small class="why">' + h(x.reason || '') + '</small>' : '') + '</div>' +
+      '<div class="box-act">' + sel + (wait ? '<button type="button" data-boxok="' + x.id + '">' + ico('check') + '넣기</button>' : '') +
+      '<button type="button" class="sub" data-boxget="' + x.id + '">' + ico('download') + '받기</button>' +
+      '<button type="button" class="ghost" data-boxdel="' + x.id + '" title="지우기" aria-label="지우기">' + ico('x') + '</button></div></div>';
   }
-  $('inbox-box').addEventListener('click', function (ev) {
+  function renderBox() {
+    var all = inboxList(), wait = all.filter(function (x) { return x.status === 'wait' || !S.folders[x.folder]; });
+    $('box-badge').textContent = wait.length; show('box-badge', S.admin && wait.length > 0);
+    if (!S.admin || S.tab !== 'box') return;
+    var act = document.activeElement; if (act && $('box').contains(act) && act.tagName === 'SELECT') return;
+    var html = '<p class="note box-help">교직원이 제출하기로 낸 파일입니다. 자료실에는 보이지 않고 관리자만 봅니다. 파일 내용을 읽어 자료실과 같은 폴더로 1차 분류했고, 애매한 것은 "확인 필요"에 모았습니다. 폴더를 바꾸면 바로 옮겨집니다.</p>';
+    if (wait.length) html += '<div class="inbox"><div class="inbox-hd">' + ico('inbox') + '<b>확인 필요 ' + wait.length + '건</b></div>' + wait.map(function (x) { return boxRow(x, true); }).join('') + '</div>';
+    html += folderList().map(function (f) {
+      var list = all.filter(function (x) { return x.status !== 'wait' && x.folder === f.id; });
+      var anyNew = list.some(function (x) { return isNew(x.at); });
+      return '<details class="folder' + (list.length ? '' : ' is-empty') + '" data-bf="' + f.id + '"' + (S.boxOpen[f.id] ? ' open' : '') + '><summary>' + ico('chev', 'chev') + ico('folder', 'fo-closed') + ico('folderOpen', 'fo-open') +
+        '<span class="grow">' + h(f.name) + '</span>' + (anyNew ? '<span class="new">새 제출</span>' : '') + '<span class="cnt">' + (list.length ? list.length + '개' : '비어 있음') + '</span></summary>' +
+        '<div class="flist">' + (list.map(function (x) { return boxRow(x, false); }).join('') || '<div class="empty">아직 들어온 파일이 없습니다.</div>') + '</div></details>';
+    }).join('');
+    $('box').innerHTML = html;
+  }
+  $('box').addEventListener('toggle', function (ev) { var d = ev.target; if (d.matches && d.matches('details.folder')) S.boxOpen[d.getAttribute('data-bf')] = d.open; }, true);
+  function fileTo(id, fid) {
+    if (!fid) return toast('넣을 폴더를 골라 주세요.');
+    db.ref('inbox/' + id).update({ folder: fid, status: 'ok' }).then(function () { S.boxOpen[fid] = true; toast('"' + ((S.folders[fid] || {}).name || '') + '" 폴더에 넣었습니다.'); },
+      function (e) { toast('옮기지 못했습니다: ' + fail(e)); });
+  }
+  $('box').addEventListener('change', function (ev) {
+    var s = ev.target; if (!s.matches('[data-boxpick]')) return;
+    var x = (S.inbox || {})[s.getAttribute('data-boxpick')]; if (!x || !s.value) return;
+    if (x.status !== 'wait') fileTo(x.id, s.value);   // 확인 필요 칸은 "넣기"를 눌러야 옮긴다
+  });
+  $('box').addEventListener('click', function (ev) {
     var t = ev.target.closest('button'); if (!t) return;
-    var id = t.getAttribute('data-inok') || t.getAttribute('data-inget') || t.getAttribute('data-indel'), x = (S.inbox || {})[id]; if (!x) return;
-    if (t.hasAttribute('data-inget')) return fetchSave('inchunks/' + id, x);
-    if (t.hasAttribute('data-indel')) return confirmBox('돌려보내기', '"' + x.name + '"을(를) 자료실에 올리지 않고 지웁니다. 보낸 분께는 따로 알려 주세요.', '지우기').then(function (yes) {
+    var id = t.getAttribute('data-boxok') || t.getAttribute('data-boxget') || t.getAttribute('data-boxdel'), x = (S.inbox || {})[id]; if (!x) return;
+    if (t.hasAttribute('data-boxget')) return fetchSave('inchunks/' + id, x);
+    if (t.hasAttribute('data-boxdel')) return confirmBox('제출 파일 지우기', '"' + x.name + '"을(를) 제출함에서 지웁니다. 되돌릴 수 없습니다.', '지우기').then(function (yes) {
       if (yes) db.ref('inbox/' + id).remove().then(function () { return db.ref('inchunks/' + id).remove(); }).then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
     });
-    var fid = box_sel(id);
-    if (!fid) return toast('넣을 폴더를 골라 주세요.');
-    approve(id, x, fid);
+    var s = $('box').querySelector('[data-boxpick="' + id + '"]');
+    fileTo(id, s ? s.value : '');
   });
-  function box_sel(id) { var s = $('inbox-box').querySelector('[data-inpick="' + id + '"]'); return s ? s.value : ''; }
-  function approve(id, x, fid) {
-    if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
-    busy = true;
-    var nid = db.ref('library/files').push().key, label = '"' + x.name + '"';
-    getChunks('inchunks/' + id, x.chunks, label).then(function (bytes) {
-      return putChunks('chunks/' + nid, bytes, label).then(function (n) {
-        return db.ref('library/files/' + nid).set({ name: x.name, size: x.size, stored: x.size, type: x.type || '', chunks: n, sha: x.sha || '', folder: fid, from: x.who || '', at: firebase.database.ServerValue.TIMESTAMP });
-      });
-    }).then(function () { return db.ref('inbox/' + id).remove(); }).then(function () { return db.ref('inchunks/' + id).remove(); })
-      .then(function () { S.open[fid] = true; toast('"' + ((S.folders[fid] || {}).name || '') + '" 폴더에 올렸습니다.'); },
-        function (e) { db.ref('chunks/' + nid).remove(); toast('승인하지 못했습니다: ' + (e.message || fail(e)), 6000); })
-      .then(function () { busy = false; prog(null); });
-  }
-  // 자동으로 들어간 자료를 관리자가 다른 폴더로 옮기기
-  function moveIn(id) {
-    var x = (S.inbox || {})[id]; if (!x) return;
-    modal({ title: '다른 폴더로 옮기기', text: '"' + x.name + '"', fields: [{ id: 'f', label: '폴더', type: 'select', value: x.folder, options: folderList().map(function (f) { return [f.id, f.name]; }) }], ok: '옮기기' })
-      .then(function (v) { if (v && v.f !== x.folder) db.ref('inbox/' + id + '/folder').set(v.f).then(function () { S.open[v.f] = true; toast('옮겼습니다.'); }); });
-  }
 
   /* PC 앱 설치: 크롬·엣지가 설치를 허락하면 단추를 보여 주고, 누르면 설치 창을 띄움 */
   var installEvt = null;
