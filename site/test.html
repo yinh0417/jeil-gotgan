@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>제일곳간 배포 시험</title>
+<style>
+  :root { --roof:#2f7d4f; --roof-dark:#1f5c39; --wall:#fbf7ef; --ink:#2b2a27; --muted:#6b675f; --ok:#1f7a45; --bad:#b3261e; --wait:#8a6d1d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--wall); color:var(--ink); line-height:1.6; }
+  header { background:var(--roof); color:#fff; padding:20px 20px 16px; }
+  header h1 { margin:0; font-size:1.35rem; }
+  header p { margin:4px 0 0; opacity:.85; font-size:.92rem; }
+  main { max-width:640px; margin:0 auto; padding:20px; }
+  ol { list-style:none; padding:0; margin:0; }
+  li { background:#fff; border:1px solid #e6dfcf; border-radius:10px; padding:14px 16px; margin-bottom:10px; }
+  .head { display:flex; justify-content:space-between; gap:12px; font-weight:700; }
+  .badge { font-size:.85rem; padding:2px 10px; border-radius:999px; white-space:nowrap; }
+  .ok { background:#e3f3e8; color:var(--ok); }
+  .bad { background:#fbe4e2; color:var(--bad); }
+  .wait { background:#f6eed6; color:var(--wait); }
+  .detail { margin:6px 0 0; color:var(--muted); font-size:.92rem; word-break:break-all; }
+  .ctrl { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+  input[type=password], input[type=tel] { padding:10px 12px; font-size:1.1rem; letter-spacing:.3em; width:10em; border:1px solid #cfc8b8; border-radius:8px; }
+  input[type=file] { font-size:.95rem; max-width:100%; }
+  button { padding:10px 16px; font-size:1rem; border:0; border-radius:8px; background:var(--roof); color:#fff; font-weight:700; cursor:pointer; }
+  button.sub { background:#e8e1d2; color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  progress { width:100%; height:10px; margin-top:8px; display:none; }
+  #summary { margin-top:16px; padding:16px; border-radius:10px; font-weight:700; display:none; }
+  a.dl { display:inline-block; margin-top:8px; color:var(--roof-dark); font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>제일곳간 배포 시험 (Firebase 무료)</h1>
+  <p>학교 PC와 휴대폰(학교 와이파이)에서 각각 해 보세요.</p>
+</header>
+<main>
+  <ol>
+    <li id="s1"><div class="head"><span>1. 이 페이지(github.io)가 열림</span><span class="badge ok">통과</span></div>
+      <p class="detail" id="d1"></p></li>
+
+    <li id="s2"><div class="head"><span>2. 입장 코드로 들어가기</span><span class="badge wait">대기</span></div>
+      <div class="ctrl">
+        <input id="code" type="password" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+        <button id="login">들어가기</button>
+        <button id="create" class="sub" style="display:none">이 번호로 시험 계정 처음 만들기</button>
+      </div>
+      <p class="detail"></p></li>
+
+    <li id="s3"><div class="head"><span>3. 파일 올리기(나눠 저장)</span><span class="badge wait">대기</span></div>
+      <div class="ctrl">
+        <input id="file" type="file">
+        <button id="up" disabled>올리기</button>
+      </div>
+      <progress id="pg" max="100" value="0"></progress>
+      <p class="detail"></p></li>
+
+    <li id="s4"><div class="head"><span>4. 다시 내려받아 원본과 같은지 확인</span><span class="badge wait">대기</span></div>
+      <p class="detail"></p></li>
+
+    <li id="s5"><div class="head"><span>5. 잠긴 파일(암호화) 올리고 풀기</span><span class="badge wait">대기</span></div>
+      <p class="detail"></p></li>
+  </ol>
+
+  <div id="summary"></div>
+  <div class="ctrl">
+    <button id="copy" class="sub" disabled>결과 복사</button>
+    <button id="clean" class="sub" disabled>시험 파일 지우기</button>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  // 제일곳간 전용 Firebase 프로젝트 설정은 config.js에 있습니다.
+  var CONFIG = (window.GOTGAN_CONFIG || {}).firebase || {};
+  var STAFF_EMAIL = 'gotgan-staff@jeil-gotgan.test';
+  var ROOT = 'test';
+  var CHUNK = 256 * 1024;          // 조각 하나 256KB
+  var MAX = 10 * 1024 * 1024;      // 파일 하나 10MB
+  var LOCK_PW = '시험용비밀번호';   // 5번 단계 암호화 시험용
+
+  var $ = function (id) { return document.getElementById(id); };
+  var results = {};
+  var ua = navigator.userAgent;
+  var device = /iPhone|iPad/.test(ua) ? '아이폰·아이패드' : /Android/.test(ua) ? '안드로이드' : /Windows/.test(ua) ? '윈도우 PC' : '기타 기기';
+  var browser = /Edg\//.test(ua) ? '엣지' : /Whale/.test(ua) ? '웨일' : /CriOS|Chrome\//.test(ua) ? '크롬' : /Safari\//.test(ua) ? '사파리' : '기타 브라우저';
+  results.device = device + ' / ' + browser;
+  $('d1').textContent = results.device + ' · ' + new Date().toLocaleString('ko-KR');
+  results.s1 = '통과';
+
+  function set(step, state, text) {
+    var li = $('s' + step);
+    var b = li.querySelector('.badge');
+    b.className = 'badge ' + state;
+    b.textContent = state === 'ok' ? '통과' : state === 'bad' ? '안 됨' : '진행 중';
+    li.querySelector('.detail').textContent = text || '';
+    results['s' + step] = b.textContent + (text ? ' - ' + text : '');
+  }
+
+  if (!window.firebase) {
+    set(2, 'bad', 'Firebase 프로그램을 못 불러왔습니다. 학교망이 gstatic.com을 막고 있을 수 있습니다.');
+    return;
+  }
+  if (!CONFIG.apiKey || !CONFIG.databaseURL) {
+    set(2, 'bad', 'Firebase 설정이 아직 없습니다(config.js). 새 프로젝트를 만든 뒤 다시 열어 주세요.');
+    $('login').disabled = true;
+    return;
+  }
+  var app = firebase.initializeApp(CONFIG, 'gotgan-test');
+  var auth = app.auth();
+  var db = app.database();
+  var uploadedKey = null, lockedKey = null, originalHash = null, originalFile = null;
+
+  function msgOf(e) {
+    var c = (e && e.code) || '';
+    if (c.indexOf('network') >= 0) return '네트워크 오류(학교망 차단 가능성)';
+    if (c.indexOf('too-many-requests') >= 0) return '너무 여러 번 틀려 잠시 막혔습니다. 몇 분 뒤 다시 하세요';
+    if (c.indexOf('permission') >= 0 || /permission/i.test(e && e.message)) return '권한 없음(데이터베이스 규칙을 아직 게시하지 않았을 수 있음)';
+    return (e && e.message) || String(e);
+  }
+
+  // 2. 입장
+  $('login').onclick = function () {
+    var code = $('code').value.trim();
+    if (!/^\d{6}$/.test(code)) { alert('숫자 6자리를 넣어 주세요.'); return; }
+    set(2, 'wait', '들어가는 중...');
+    auth.signInWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
+      set(2, 'ok', '입장 코드로 들어갔습니다');
+      $('create').style.display = 'none';
+      $('up').disabled = false;
+    }).catch(function (e) {
+      set(2, 'bad', '들어가지 못했습니다: ' + msgOf(e) + '. 처음 하는 시험이면 아래 단추로 시험 계정을 만드세요.');
+      $('create').style.display = '';
+    });
+  };
+  $('create').onclick = function () {
+    var code = $('code').value.trim();
+    if (!/^\d{6}$/.test(code)) { alert('숫자 6자리를 넣어 주세요.'); return; }
+    if (!confirm('이 번호를 시험용 입장 코드로 정할까요? 다른 기기에서도 같은 번호를 쓰게 됩니다.')) return;
+    auth.createUserWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
+      set(2, 'ok', '시험 계정을 만들고 들어갔습니다');
+      $('create').style.display = 'none';
+      $('up').disabled = false;
+    }).catch(function (e) {
+      if ((e.code || '').indexOf('email-already-in-use') >= 0) set(2, 'bad', '시험 계정은 이미 있습니다. 번호가 틀린 것 같습니다.');
+      else set(2, 'bad', '계정을 만들지 못했습니다: ' + msgOf(e));
+    });
+  };
+
+  // 도우미
+  function bytesToB64(u8) {
+    var s = '', step = 0x8000;
+    for (var i = 0; i < u8.length; i += step) s += String.fromCharCode.apply(null, u8.subarray(i, i + step));
+    return btoa(s);
+  }
+  function b64ToBytes(b64) {
+    var s = atob(b64), u8 = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+    return u8;
+  }
+  function hex(buf) { return Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); }
+  function sha256(u8) { return crypto.subtle.digest('SHA-256', u8).then(hex); }
+
+  function putFile(name, type, u8, extra, onProgress) {
+    var ref = db.ref(ROOT + '/files').push();
+    var count = Math.ceil(u8.length / CHUNK) || 1;
+    var meta = Object.assign({ name: name, type: type || 'application/octet-stream', size: u8.length, chunks: count, by: results.device, at: firebase.database.ServerValue.TIMESTAMP }, extra || {});
+    var done = 0;
+    var chain = Promise.resolve();
+    for (var i = 0; i < count; i++) (function (i) {
+      chain = chain.then(function () {
+        return db.ref(ROOT + '/chunks/' + ref.key + '/' + i).set(bytesToB64(u8.subarray(i * CHUNK, (i + 1) * CHUNK)));
+      }).then(function () { done++; if (onProgress) onProgress(done / count); });
+    })(i);
+    return chain.then(function () { return ref.set(meta); }).then(function () { return ref.key; });
+  }
+
+  function getFile(key) {
+    return db.ref(ROOT + '/files/' + key).get().then(function (m) {
+      var meta = m.val();
+      return db.ref(ROOT + '/chunks/' + key).get().then(function (c) {
+        var parts = c.val() || [];
+        var arrs = [], total = 0;
+        for (var i = 0; i < meta.chunks; i++) { var a = b64ToBytes(parts[i]); arrs.push(a); total += a.length; }
+        var out = new Uint8Array(total), off = 0;
+        arrs.forEach(function (a) { out.set(a, off); off += a.length; });
+        return { meta: meta, bytes: out };
+      });
+    });
+  }
+
+  // 암호화 (AES-GCM 256, PBKDF2-SHA256)
+  function deriveKey(pw, salt) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    });
+  }
+  function encrypt(u8, pw) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    return deriveKey(pw, salt).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, u8); })
+      .then(function (ct) { return { bytes: new Uint8Array(ct), salt: bytesToB64(salt), iv: bytesToB64(iv) }; });
+  }
+  function decrypt(u8, pw, saltB64, ivB64) {
+    return deriveKey(pw, b64ToBytes(saltB64)).then(function (k) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(ivB64) }, k, u8);
+    }).then(function (pt) { return new Uint8Array(pt); });
+  }
+
+  // 3~5. 올리기 → 내려받기 → 암호화
+  $('up').onclick = async function () {
+    var f = $('file').files[0];
+    if (!f) { alert('시험할 파일을 하나 고르세요(한글·엑셀 파일 등).'); return; }
+    if (f.size > MAX) { alert('10MB 이하 파일로 시험해 주세요.'); return; }
+    $('up').disabled = true;
+    var pg = $('pg'); pg.style.display = 'block'; pg.value = 0;
+    var t0 = Date.now();
+    try {
+      var u8 = new Uint8Array(await f.arrayBuffer());
+      originalFile = f; originalHash = await sha256(u8);
+      set(3, 'wait', '올리는 중...');
+      uploadedKey = await putFile(f.name, f.type, u8, null, function (p) { pg.value = Math.round(p * 100); });
+      set(3, 'ok', f.name + ' (' + (f.size / 1024).toFixed(0) + 'KB, ' + Math.ceil(f.size / CHUNK) + '조각) ' + ((Date.now() - t0) / 1000).toFixed(1) + '초');
+    } catch (e) { set(3, 'bad', msgOf(e)); finish(); return; }
+
+    try {
+      set(4, 'wait', '내려받는 중...');
+      var t1 = Date.now();
+      var got = await getFile(uploadedKey);
+      var h = await sha256(got.bytes);
+      if (h !== originalHash) throw new Error('내려받은 파일이 원본과 다릅니다');
+      set(4, 'ok', '원본과 똑같습니다 · ' + ((Date.now() - t1) / 1000).toFixed(1) + '초');
+      var a = document.createElement('a');
+      a.className = 'dl'; a.textContent = '↓ 내려받은 파일 열어 보기';
+      a.href = URL.createObjectURL(new Blob([got.bytes], { type: got.meta.type })); a.download = got.meta.name;
+      $('s4').appendChild(a);
+    } catch (e) { set(4, 'bad', msgOf(e)); finish(); return; }
+
+    try {
+      set(5, 'wait', '암호화해서 올리는 중...');
+      var enc = await encrypt(u8, LOCK_PW);
+      lockedKey = await putFile('[잠김] ' + f.name, 'application/octet-stream', enc.bytes, { locked: true, salt: enc.salt, iv: enc.iv });
+      var g2 = await getFile(lockedKey);
+      var plain = await decrypt(g2.bytes, LOCK_PW, g2.meta.salt, g2.meta.iv);
+      if ((await sha256(plain)) !== originalHash) throw new Error('푼 파일이 원본과 다릅니다');
+      var wrongFails = false;
+      try { await decrypt(g2.bytes, '틀린비밀번호', g2.meta.salt, g2.meta.iv); } catch (x) { wrongFails = true; }
+      if (!wrongFails) throw new Error('틀린 비밀번호로도 풀렸습니다');
+      set(5, 'ok', '맞는 비밀번호로 풀리고, 틀린 비밀번호로는 안 풀립니다');
+    } catch (e) { set(5, 'bad', msgOf(e)); }
+    finish();
+  };
+
+  function finish() {
+    var all = ['s3', 's4', 's5'].every(function (k) { return /^통과/.test(results[k] || ''); }) && /^통과/.test(results.s2 || '');
+    var s = $('summary'); s.style.display = 'block';
+    s.className = all ? 'ok' : 'bad';
+    s.textContent = all ? '모두 통과! 이 기기와 이 망에서 제일곳간 구조가 그대로 돌아갑니다.' : '막힌 단계가 있습니다. "결과 복사"를 눌러 Claude에게 붙여 주세요.';
+    results.summary = s.textContent;
+    $('copy').disabled = false; $('clean').disabled = !(uploadedKey || lockedKey);
+    $('up').disabled = false;
+  }
+
+  $('copy').onclick = function () {
+    var text = '[제일곳간 배포 시험 - Firebase]\n기기: ' + results.device +
+      '\n1. 페이지: ' + results.s1 + '\n2. 입장: ' + (results.s2 || '-') + '\n3. 올리기: ' + (results.s3 || '-') +
+      '\n4. 내려받기: ' + (results.s4 || '-') + '\n5. 암호화: ' + (results.s5 || '-') + '\n결과: ' + (results.summary || '-');
+    navigator.clipboard.writeText(text).then(function () { alert('복사했습니다.'); }, function () { prompt('아래 글을 복사하세요', text); });
+  };
+
+  $('clean').onclick = function () {
+    var keys = [uploadedKey, lockedKey].filter(Boolean);
+    Promise.all(keys.map(function (k) {
+      return Promise.all([db.ref(ROOT + '/files/' + k).remove(), db.ref(ROOT + '/chunks/' + k).remove()]);
+    })).then(function () { alert('이 기기에서 올린 시험 파일을 지웠습니다.'); $('clean').disabled = true; uploadedKey = lockedKey = null; },
+      function (e) { alert('지우지 못했습니다: ' + msgOf(e)); });
+  };
+})();
+</script>
+</body>
+</html>

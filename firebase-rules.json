@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "test": {
+      ".read": "auth != null && auth.token.email === 'gotgan-staff@jeil-gotgan.test'",
+      ".write": "auth != null && auth.token.email === 'gotgan-staff@jeil-gotgan.test'"
+    }
+  }
+}
