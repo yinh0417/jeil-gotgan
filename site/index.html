@@ -140,7 +140,7 @@
   <header class="top">
     <h1>제일곳간<span id="admin-badge" class="badge-admin hidden">관리자</span></h1>
     <span class="who" id="who"></span>
-    <button id="menu-admin" type="button">관리자</button>
+    <button id="menu-admin" type="button" title="관리자 코드로 들어가기">관리자</button>
     <button id="menu-out" type="button">나가기</button>
   </header>
   <main>
@@ -365,7 +365,7 @@
     if ($('app').classList.contains('hidden')) return;
     show('admin-badge', S.admin); show('admin-bar', S.admin);
     $('menu-admin').textContent = S.admin ? '관리자 끝내기' : '관리자';
-    $('who').textContent = S.admin ? '' : me();
+    $('who').textContent = (S.admin || !localStorage.getItem(NAME_KEY)) ? '' : me();
     $('who').style.cursor = (!S.admin && staffNames().length) ? 'pointer' : '';
     $('who').title = (!S.admin && staffNames().length) ? '눌러서 이름 바꾸기' : '';
 
@@ -403,7 +403,12 @@
       return '<details class="folder" data-f="' + f.id + '"' + (open ? ' open' : '') + '><summary>📁 <span class="grow">' + h(f.name) + '</span>' + (anyNew ? '<span class="new">새 자료</span>' : '') +
         '<span class="cnt">' + list.length + '</span></summary>' + tools + (rows || '<div class="empty">아직 파일이 없습니다.</div>') + '</details>';
     }).join('');
-    $('lib').innerHTML = html || (q ? '<p class="note">"' + h(q) + '"(이)가 들어간 파일이 없습니다.</p>' : '<p class="note">자료를 준비하고 있습니다.</p>');
+    var emptyMsg = S.admin ? '<p class="note">폴더를 만드는 중입니다...</p>' :
+      '<div class="folder" style="padding:18px 16px"><b>아직 올라온 자료가 없습니다.</b>' +
+      '<p class="note" style="margin:6px 0 12px">교무운영부 관리자가 먼저 관리자 코드로 들어가 폴더와 자료를 올리면 여기에 나타납니다.</p>' +
+      '<button type="button" id="empty-admin">관리자 코드로 들어가기</button></div>';
+    $('lib').innerHTML = html || (q ? '<p class="note">"' + h(q) + '"(이)가 들어간 파일이 없습니다.</p>' : emptyMsg);
+    if ($('empty-admin')) $('empty-admin').onclick = function () { $('menu-admin').click(); };
   }
 
   // 폴더 열고 닫은 상태 기억
