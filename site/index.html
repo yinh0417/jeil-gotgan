@@ -230,7 +230,12 @@
   .dir-list { background:var(--card); border:1px solid var(--hair); border-radius:12px; overflow:hidden; }
   .dir-row { display:flex; align-items:center; gap:8px; min-height:60px; padding:8px 8px 8px 16px; border-top:1px solid var(--hair); }
   .dir-row:first-child { border-top:0; }
-  .dir-no { width:24px; flex:none; color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums; text-align:right; }
+  .dir-grip { flex:none; display:flex; align-items:center; justify-content:center; width:24px; height:40px; color:var(--muted); cursor:grab; }
+  .dir-grip:active { cursor:grabbing; }
+  .dir-pos { flex:none; width:48px; min-height:40px; height:40px; padding:4px; text-align:center; font-size:15px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+  .dir-row.dragging { opacity:.4; }
+  .dir-row.drop-before { box-shadow:inset 0 2px 0 var(--roof); }
+  .dir-row.drop-after { box-shadow:inset 0 -2px 0 var(--roof); }
   .dir-name { flex:1; min-width:0; font-weight:500; border-color:transparent; background:transparent; transition:border-color .15s var(--ease), background-color .3s var(--ease); }
   .dir-name:hover { border-color:var(--hair-strong); }
   .dir-name:focus { border-color:var(--roof); background:var(--card); }
@@ -306,7 +311,7 @@
     #modal { padding:8px; }
     #modal .box { padding:20px 16px; }
     .dir-row { padding-left:8px; gap:4px; }
-    .dir-no { width:20px; }
+    .dir-grip { display:none; } .dir-pos { width:40px; }
     .dir-btns button { width:36px; }
     .flist { margin-left:12px; }
   }
@@ -377,7 +382,7 @@
     </div>
 
     <div id="view-dir" class="hidden">
-      <p class="note dir-help">이름을 고치면 바로 저장되고 교직원 화면에도 곧바로 바뀝니다. 위아래 화살표로 순서를 바꿉니다.</p>
+      <p class="note dir-help">이름을 고치면 바로 저장되고 교직원 화면에도 곧바로 바뀝니다. 순서는 왼쪽 점 손잡이를 끌어 놓거나, 번호를 바꿔 쓰거나, 위아래 화살표로 바꿉니다. 바꾼 순서는 자료실·제출함에 똑같이 적용됩니다.</p>
       <div id="dir" class="dir-list"></div>
       <div class="dir-add">
         <input id="dir-new" placeholder="새 폴더 이름" maxlength="40">
@@ -409,7 +414,7 @@
 </section>
 
 <div id="prog" class="hidden"><span id="prog-text"></span><div class="bar"><i id="prog-bar"></i></div></div>
-<div id="pickbar" class="pickbar hidden" role="region" aria-label="선택한 파일"><span id="pick-n" class="grow"></span><button type="button" class="sub" id="pick-clear">선택 해제</button><button type="button" id="pick-pub" class="hidden">선택한 파일 자료실로</button><button type="button" class="danger" id="pick-del">선택한 파일 지우기</button></div>
+<div id="pickbar" class="pickbar hidden" role="region" aria-label="선택한 파일"><span id="pick-n" class="grow"></span><button type="button" class="sub" id="pick-clear">선택 해제</button><button type="button" class="sub" id="pick-mv">다른 폴더로</button><button type="button" id="pick-pub" class="hidden">선택한 파일 자료실로</button><button type="button" class="danger" id="pick-del">선택한 파일 지우기</button></div>
 <div id="toast" class="hidden"></div>
 <div id="modal" class="hidden"></div>
 <input id="picker" type="file" multiple class="hidden">
@@ -710,11 +715,13 @@
         if (x.drive) return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic drive">' + ico('cloud') + '</div><div class="nm"><b>' + h(x.name) + '</b><small>구글 드라이브 · ' + day(x.at) +
           (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') + '</small></div>' +
           '<button type="button" class="sub" data-open="' + x.id + '">' + ico('link') + '열기</button>' +
+          (S.admin ? '<button type="button" class="sub" data-mvfile="' + x.id + '">옮기기</button>' : '') +
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
         return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
           size(x.size) + ' · ' + day(x.at) + (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') +
           (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + '</small></div>' +
           '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>' +
+          (S.admin ? '<button type="button" class="sub" data-mvfile="' + x.id + '">옮기기</button>' : '') +
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
       }).join('');
       var tools = S.admin ? '<div class="tools"><button type="button" data-up="' + f.id + '">파일 올리기</button><button type="button" class="sub" data-uplock="' + f.id + '">' + ico('lock') + '잠긴 파일 올리기</button>' +
@@ -926,7 +933,8 @@
     box.innerHTML = list.map(function (f, i) {
       var c = fileCount(f.id);
       return '<div class="dir-row" data-id="' + f.id + '">' +
-        '<span class="dir-no">' + (i + 1) + '</span>' +
+        '<span class="dir-grip" draggable="true" data-grip="' + f.id + '" title="끌어서 순서 바꾸기" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span>' +
+        '<input class="dir-pos" data-fpos="' + f.id + '" value="' + (i + 1) + '" inputmode="numeric" maxlength="3" title="번호를 바꾸면 그 자리로 옮깁니다" aria-label="' + h(f.name) + ' 순서 번호">' +
         '<div class="dir-main"><input class="dir-name" data-fname="' + f.id + '" value="' + h(f.name) + '" maxlength="40" aria-label="폴더 이름">' +
         '<input class="dir-kw" data-fkw="' + f.id + '" value="' + h(f.kw != null ? f.kw : (KW[f.name] || '')) + '" placeholder="자동 분류 낱말 (쉼표로 나눔)" aria-label="' + h(f.name) + ' 자동 분류 낱말"></div>' +
         '<span class="dir-cnt" data-cnt="' + f.id + '">' + c + '개</span>' +
@@ -962,12 +970,52 @@
     var t = ev.target.closest('button'); if (!t || t.disabled) return;
     if (t.hasAttribute('data-dirdel')) return delFolder(t.getAttribute('data-dirdel'));
     if (t.hasAttribute('data-move')) {
-      var list = folderList(), i = list.map(function (f) { return f.id; }).indexOf(t.getAttribute('data-move')), j = i + Number(t.getAttribute('data-dir'));
-      if (i < 0 || j < 0 || j >= list.length) return;
-      var tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-      var up = {}; list.forEach(function (f, k) { up['library/folders/' + f.id + '/order'] = k + 1; });
-      db.ref().update(up).catch(function (e) { toast('순서를 바꾸지 못했습니다: ' + fail(e)); });
+      var list = folderList(), i = list.map(function (f) { return f.id; }).indexOf(t.getAttribute('data-move'));
+      setFolderPos(t.getAttribute('data-move'), i + Number(t.getAttribute('data-dir')));
     }
+  });
+  // 폴더를 to번째(0부터) 자리로 옮기고 1, 2, 3... 순서를 다시 매긴다
+  function setFolderPos(id, to) {
+    var list = folderList(), ids = list.map(function (f) { return f.id; }), from = ids.indexOf(id);
+    if (from < 0) return;
+    to = Math.max(0, Math.min(list.length - 1, to));
+    if (to === from) { renderDir(); return; }
+    ids.splice(from, 1); ids.splice(to, 0, id);
+    var up = {}; ids.forEach(function (fid, k) { up['library/folders/' + fid + '/order'] = k + 1; });
+    db.ref().update(up).then(function () { toast('"' + S.folders[id].name + '" 폴더를 ' + (to + 1) + '번째로 옮겼습니다.'); },
+      function (e) { toast('순서를 바꾸지 못했습니다: ' + fail(e)); renderDir(); });
+  }
+  $('dir').addEventListener('change', function (ev) {
+    var t = ev.target; if (!t.matches('.dir-pos')) return;
+    var n = parseInt(t.value, 10); t.blur();
+    if (isNaN(n)) return renderDir();
+    setFolderPos(t.getAttribute('data-fpos'), n - 1);
+  });
+  $('dir').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('.dir-pos')) ev.target.blur(); });
+  $('dir').addEventListener('focusout', function (ev) { if (ev.target.matches('.dir-pos')) setTimeout(renderDir, 0); });
+  // 끌어서 놓기
+  var dragId = null;
+  $('dir').addEventListener('dragstart', function (ev) {
+    var g = ev.target.closest && ev.target.closest('[data-grip]'); if (!g) return;
+    dragId = g.getAttribute('data-grip'); ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', dragId);
+    var row = g.closest('.dir-row'); row.classList.add('dragging'); try { ev.dataTransfer.setDragImage(row, 20, 20); } catch (e) {}
+  });
+  $('dir').addEventListener('dragover', function (ev) {
+    if (!dragId) return; var row = ev.target.closest('.dir-row'); if (!row) return;
+    ev.preventDefault();
+    Array.prototype.forEach.call($('dir').querySelectorAll('.drop-before, .drop-after'), function (r) { r.classList.remove('drop-before', 'drop-after'); });
+    var b = row.getBoundingClientRect(); row.classList.add(ev.clientY < b.top + b.height / 2 ? 'drop-before' : 'drop-after');
+  });
+  $('dir').addEventListener('drop', function (ev) {
+    if (!dragId) return; ev.preventDefault();
+    var row = ev.target.closest('.dir-row'); if (!row) return;
+    var ids = folderList().map(function (f) { return f.id; }), at = ids.indexOf(row.getAttribute('data-id')), from = ids.indexOf(dragId);
+    var to = at + (row.classList.contains('drop-after') ? 1 : 0); if (from < to) to--;
+    var id = dragId; dragId = null; setFolderPos(id, to);
+  });
+  $('dir').addEventListener('dragend', function () {
+    dragId = null;
+    Array.prototype.forEach.call($('dir').querySelectorAll('.dragging, .drop-before, .drop-after'), function (r) { r.classList.remove('dragging', 'drop-before', 'drop-after'); });
   });
   function addFolder() {
     var v = $('dir-new').value.trim(); if (!v) { $('dir-new').focus(); return; }
@@ -1680,6 +1728,30 @@
     show('pickbar', keys.length > 0); document.body.classList.toggle('picking', keys.length > 0);
     show('pick-pub', keys.length > 0 && keys.every(function (k) { return k.indexOf('box:') === 0; }));
   }
+  // 다른 폴더로 옮기기 (자료실 파일은 폴더만 바꾸고, 제출함 파일은 제출함 안의 폴더를 바꾼다)
+  function moveFiles(keys) {
+    keys = keys.filter(function (k) { return pickItem(k); }); if (!keys.length) return;
+    var first = pickItem(keys[0]), inBox = keys[0].indexOf('box:') === 0;
+    modal({ title: keys.length === 1 ? '"' + first.name + '" 옮기기' : '선택한 파일 ' + keys.length + '개 옮기기',
+      text: inBox ? '제출함 안에서 폴더를 바꿉니다. 교직원에게 보이려면 옮긴 뒤 "자료실로"를 누르세요.' : '고른 자료실 폴더로 옮깁니다.',
+      fields: [{ id: 'f', label: '옮길 폴더', type: 'select', options: folderList().map(function (f) { return [f.id, f.name]; }), value: keys.length === 1 ? first.folder : undefined }],
+      ok: '옮기기' }).then(function (v) {
+      if (!v || !S.folders[v.f]) return;
+      var up = {};
+      keys.forEach(function (k) {
+        var p = k.split(':');
+        if (p[0] === 'lib') up['library/files/' + p[1] + '/folder'] = v.f;
+        else { up['inbox/' + p[1] + '/folder'] = v.f; up['inbox/' + p[1] + '/status'] = 'ok'; }
+      });
+      db.ref().update(up).then(function () {
+        S.open[v.f] = true; S.boxOpen[v.f] = true; S.pick = {}; render(); pickBar();
+        toast(keys.length + '개를 "' + S.folders[v.f].name + '" 폴더로 옮겼습니다.');
+      }, function (e) { toast('옮기지 못했습니다: ' + fail(e)); });
+    });
+  }
+  $('pick-mv').onclick = function () { moveFiles(pickKeys()); };
+  $('lib').addEventListener('click', function (ev) { var t = ev.target.closest('[data-mvfile]'); if (t) moveFiles(['lib:' + t.getAttribute('data-mvfile')]); });
+
   // 제출함 → 자료실: 조각을 그대로 복사하고 자료실 목록에 올린 뒤 제출함에서 지운다
   function publishOne(id, fid) {
     var x = (S.inbox || {})[id]; if (!x) return Promise.resolve();
