@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>제일곳간 · 입장 코드 바꾸기</title>
+<style>
+  :root { --roof:#2f7d4f; --roof-dark:#1f5c39; --wall:#fbf7ef; --ink:#2b2a27; --muted:#6b675f; --ok:#1f7a45; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--wall); color:var(--ink); line-height:1.6; }
+  header { background:var(--roof); color:#fff; padding:20px 20px 16px; }
+  header h1 { margin:0; font-size:1.35rem; }
+  header p { margin:4px 0 0; opacity:.85; font-size:.92rem; }
+  main { max-width:520px; margin:0 auto; padding:20px; }
+  .card { background:#fff; border:1px solid #e6dfcf; border-radius:10px; padding:18px; }
+  label { display:block; font-weight:700; margin:14px 0 6px; }
+  label:first-child { margin-top:0; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .code { padding:10px 12px; font-size:1.2rem; letter-spacing:.3em; width:10em; border:1px solid #cfc8b8; border-radius:8px;
+          -webkit-text-security:disc; text-security:disc; }
+  .code.peek { -webkit-text-security:none; text-security:none; }
+  .echo { margin:4px 0 0; font-size:.9rem; font-weight:700; color:var(--roof-dark); min-height:1.2em; }
+  button { padding:10px 16px; font-size:1rem; border:0; border-radius:8px; background:var(--roof); color:#fff; font-weight:700; cursor:pointer; }
+  button.sub { background:#e8e1d2; color:var(--ink); }
+  button:disabled { opacity:.45; cursor:default; }
+  #go { width:100%; margin-top:20px; padding:14px; }
+  #msg { margin-top:16px; padding:14px 16px; border-radius:10px; font-weight:700; display:none; }
+  .ok { background:#e3f3e8; color:var(--ok); }
+  .bad { background:#fbe4e2; color:var(--bad); }
+  .note { margin-top:20px; font-size:.9rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>입장 코드 바꾸기</h1>
+  <p>교무운영부 관리자용 · 교직원이 제일곳간에 들어올 때 쓰는 6자리 번호</p>
+</header>
+<main>
+  <div class="card">
+    <label for="cur">지금 쓰는 입장 코드</label>
+    <div class="row"><input id="cur" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="cur">숫자 보기</button></div>
+    <p class="echo" id="cur-echo"></p>
+
+    <label for="new1">새 입장 코드</label>
+    <div class="row"><input id="new1" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="new1">숫자 보기</button></div>
+    <p class="echo" id="new1-echo"></p>
+
+    <label for="new2">새 입장 코드 한 번 더</label>
+    <div class="row"><input id="new2" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="new2">숫자 보기</button></div>
+    <p class="echo" id="new2-echo"></p>
+
+    <button id="go">입장 코드 바꾸기</button>
+    <div id="msg"></div>
+  </div>
+
+  <p class="note">
+    · 바꾸면 그동안 들어와 있던 모든 기기가 다음에 열 때 새 번호를 넣어야 합니다.<br>
+    · 새 번호는 이음 메시지로 교직원에게 알려 주세요. 학년도가 바뀔 때, 번호가 밖으로 새었다고 의심될 때 바꿉니다.<br>
+    · 111111, 123456처럼 쉬운 번호는 막아 둡니다.<br>
+    · 지금 번호를 잊어버렸다면 이 페이지로는 바꿀 수 없습니다. Claude에게 Firebase 콘솔에서 다시 만들어 달라고 하세요.
+  </p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  var STAFF_EMAIL = 'gotgan-staff@jeil-gotgan.test';
+  var $ = function (id) { return document.getElementById(id); };
+
+  function show(state, text) { var m = $('msg'); m.className = state; m.textContent = text; m.style.display = 'block'; }
+
+  // 숫자만 6자리, 숫자 보기
+  ['cur', 'new1', 'new2'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      $(id).value = $(id).value.replace(/\D/g, '').slice(0, 6);
+      echo(id);
+    });
+  });
+  function echo(id) { $(id + '-echo').textContent = $(id).classList.contains('peek') ? '입력한 숫자: ' + ($(id).value || '(없음)') : ''; }
+  Array.prototype.forEach.call(document.querySelectorAll('.peekBtn'), function (b) {
+    b.onclick = function () {
+      var id = b.getAttribute('data-for');
+      $(id).classList.toggle('peek');
+      b.textContent = $(id).classList.contains('peek') ? '숫자 숨기기' : '숫자 보기';
+      echo(id);
+    };
+  });
+
+  function weak(c) {
+    if (/^(\d)\1{5}$/.test(c)) return true;                       // 111111
+    if ('0123456789012345'.indexOf(c) >= 0) return true;           // 123456, 345678
+    if ('9876543210987654'.indexOf(c) >= 0) return true;           // 654321
+    return false;
+  }
+
+  var cfg = (window.GOTGAN_CONFIG || {}).firebase || {};
+  if (!window.firebase || !cfg.apiKey) { show('bad', 'Firebase를 불러오지 못했습니다. 인터넷 연결을 확인하세요.'); $('go').disabled = true; return; }
+  var app = firebase.initializeApp(cfg, 'gotgan-code');
+  var auth = app.auth();
+
+  $('go').onclick = function () {
+    var cur = $('cur').value, n1 = $('new1').value, n2 = $('new2').value;
+    if (!/^\d{6}$/.test(cur)) return show('bad', '지금 쓰는 입장 코드 6자리를 넣어 주세요.');
+    if (!/^\d{6}$/.test(n1)) return show('bad', '새 입장 코드 6자리를 넣어 주세요.');
+    if (n1 !== n2) return show('bad', '새 입장 코드 두 칸이 서로 다릅니다.');
+    if (n1 === cur) return show('bad', '새 번호가 지금 번호와 같습니다.');
+    if (weak(n1)) return show('bad', '너무 쉬운 번호입니다. 다른 번호를 골라 주세요.');
+
+    $('go').disabled = true;
+    show('ok', '바꾸는 중...');
+    auth.signInWithEmailAndPassword(STAFF_EMAIL, cur).then(function (c) {
+      return c.user.updatePassword(n1);
+    }).then(function () {
+      show('ok', '입장 코드를 바꿨습니다. 이제 새 번호로 들어올 수 있습니다. 교직원에게 새 번호를 알려 주세요.');
+      ['cur', 'new1', 'new2'].forEach(function (id) { $(id).value = ''; echo(id); });
+      return auth.signOut();
+    }).catch(function (e) {
+      var c = (e && e.code) || '';
+      if (c.indexOf('invalid-credential') >= 0 || c.indexOf('wrong-password') >= 0) show('bad', '지금 쓰는 입장 코드가 맞지 않습니다.');
+      else if (c.indexOf('too-many-requests') >= 0) show('bad', '여러 번 틀려서 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.');
+      else if (c.indexOf('network') >= 0) show('bad', '인터넷 연결이 안 됩니다.');
+      else show('bad', '바꾸지 못했습니다: ' + ((e && e.message) || e));
+    }).then(function () { $('go').disabled = false; });
+  };
+})();
+</script>
+</body>
+</html>
