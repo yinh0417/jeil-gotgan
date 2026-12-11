@@ -372,18 +372,34 @@
       var up = {}; DEFAULT_FOLDERS.forEach(function (n, i) { up[db.ref('library/folders').push().key] = { name: n, order: i + 1 }; });
       db.ref('library/folders').update(up);
     }
-    var names = staffNames();
+    var names = staffNames(), saved = localStorage.getItem(NAME_KEY);
+    // 명단 읽는 방식이 바뀌어 기억한 이름이 "이름 부서 …" 꼴이면 이름만 남긴다
+    if (saved && names.indexOf(saved) < 0) {
+      var fix = names.filter(function (n) { return saved.indexOf(n + ' ') === 0; })[0];
+      if (fix) localStorage.setItem(NAME_KEY, fix); else if (names.length) localStorage.removeItem(NAME_KEY);
+    }
     if (!S.admin && names.length && !localStorage.getItem(NAME_KEY)) return pickName();
     openApp();
   }
   // 교직원 명단: 한 줄에 "이름 [탭] 부서 [탭] 담임 반"(엑셀에서 세 열 복사). 이름만 있어도 된다.
-  function normRoom(s) { var m = String(s || '').match(/(\d)\D+(\d{1,2})/); return m ? m[1] + '-' + Number(m[2]) : ''; }
-  function staffList() {
-    var seen = {};
-    return String(S.settings.staff || '').split(/\r?\n/).map(function (line) {
+  // "1-3", "1학년 3반", "1학년3반", "1 - 3반" → "1-3". 그 밖의 글은 반으로 보지 않는다.
+  function normRoom(s) { var m = String(s || '').match(/^\s*(\d)\s*(?:-|학년)\s*(\d{1,2})\s*반?\s*$/); return m ? m[1] + '-' + Number(m[2]) : ''; }
+  function parseStaffLine(line) {
+    line = line.trim(); if (!line) return null;
+    if (/\t|,/.test(line)) {
       var c = line.split(/\t|,/).map(function (s) { return s.trim(); });
       return { name: c[0] || '', dept: c[1] || '', room: normRoom(c[2]) };
-    }).filter(function (p) { if (!p.name || seen[p.name]) return false; seen[p.name] = 1; return true; });
+    }
+    // 띄어쓰기로 적은 줄: 첫 낱말 = 이름, 둘째 = 부서, 뒤쪽에 반 표기가 있으면 담임 반
+    var t = line.split(/\s+/), room = '';
+    for (var k = 2; k < t.length && !room; k++) room = normRoom(t.slice(k).join(' '));
+    if (!room && t.length > 2) room = normRoom(t[t.length - 1]);
+    return { name: t[0], dept: t[1] || '', room: room };
+  }
+  function staffList() {
+    var seen = {};
+    return String(S.settings.staff || '').split(/\r?\n/).map(parseStaffLine)
+      .filter(function (p) { if (!p || !p.name || seen[p.name]) return false; seen[p.name] = 1; return true; });
   }
   function staffNames() { return staffList().map(function (p) { return p.name; }); }
   function person(name) { var l = staffList(); for (var i = 0; i < l.length; i++) if (l[i].name === name) return l[i]; return null; }
@@ -665,13 +681,19 @@
   };
   $('a-staff').onclick = function () {
     var cur = staffList();
-    modal({ title: '교직원 명단', text: '엑셀에서 [이름 | 부서 | 담임 반] 세 열을 함께 복사해 붙여 넣습니다. 한 줄에 한 사람입니다.\n담임 반은 "1-3" 또는 "1학년 3반"처럼 적고, 담임이 아니면 비워 둡니다.\n명단은 이름 고르기, 제출 대상, 미제출자 확인에 쓰입니다.',
+    modal({ title: '교직원 명단', text: '엑셀에서 [이름 | 부서 | 담임 반] 세 열을 함께 복사해 붙여 넣습니다. 한 줄에 한 사람입니다.\n직접 칠 때는 "이동규 교무운영부" 또는 "김담임 1학년부 1-3"처럼 띄어 적으면 됩니다.\n담임 반은 "1-3" 또는 "1학년 3반"처럼 적고, 담임이 아니면 비워 둡니다.\n명단은 이름 고르기, 제출 대상, 미제출자 확인에 쓰입니다.',
       fields: [{ id: 's', label: '명단 (' + cur.length + '명)', type: 'textarea', placeholder: '홍길동\t교무운영부\t\n김담임\t1학년부\t1-3', value: cur.map(function (p) { return [p.name, p.dept, p.room].join('\t').replace(/\t+$/, ''); }).join('\n') }] })
       .then(function (v) {
         if (!v) return;
         var lines = v.s.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-        db.ref('settings/staff').set(lines.join('\n')).then(function () {
-          var l = staffList(); toast(l.length + '명을 저장했습니다. 담임 ' + l.filter(function (p) { return p.room; }).length + '명.');
+        // 띄어쓰기로 적은 줄도 탭으로 바꿔 저장해서, 다시 열었을 때 어떻게 읽혔는지 보이게 한다
+        var norm = lines.map(parseStaffLine).filter(Boolean).map(function (p) { return [p.name, p.dept, p.room].join('\t').replace(/\t+$/, ''); });
+        db.ref('settings/staff').set(norm.join('\n')).then(function () {
+          var l = staffList();
+          modal({ title: '교직원 명단 저장', cancel: false, ok: '확인',
+            text: l.length + '명을 저장했습니다. 담임 ' + l.filter(function (p) { return p.room; }).length + '명.\n아래처럼 읽었습니다. 틀린 줄이 있으면 다시 고쳐 주세요.',
+            html: '<div class="grid-wrap"><table class="grid"><tr><th>이름</th><th>부서</th><th>담임 반</th></tr>' +
+              l.slice(0, 200).map(function (p) { return '<tr><td>' + h(p.name) + '</td><td>' + h(p.dept) + '</td><td>' + h(p.room || '-') + '</td></tr>'; }).join('') + '</table></div>' });
         });
       });
   };
