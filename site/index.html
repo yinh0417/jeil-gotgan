@@ -170,8 +170,10 @@
   .item .btnrow button { height:40px; padding:0 12px; font-size:15px; }
   .item .btnrow button.ghost { padding:0 6px; color:var(--muted); }
   .item .btnrow button.ghost:hover { color:var(--bad); }
-  .item .forms button.sub { max-width:100%; }
-  .item .forms button.sub span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .forms .fgrp { display:inline-flex; align-items:center; gap:4px; max-width:100%; min-width:0; }
+  .item .forms button.sub { max-width:100%; min-width:0; }
+  .item .forms button.sub { height:auto; min-height:40px; padding:8px 12px; justify-content:flex-start; text-align:left; line-height:1.4; }
+  .item .forms button.sub span { overflow-wrap:anywhere; }
   .item .forms button.sub svg { color:var(--muted); }
   .form-label { display:block; font-weight:500; font-size:16px; margin:8px 0 8px; }
   .grid-wrap { overflow:auto; max-height:60vh; border:1px solid var(--hair-strong); border-radius:8px; }
@@ -935,8 +937,8 @@
   function formButtons(it, admin) {
     var l = formsOf(it); if (!l.length) return '';
     return '<div class="btnrow forms">' + l.map(function (f) {
-      return '<button type="button" class="sub" data-act="form" data-id="' + it.id + '" data-fk="' + f.key + '" title="' + h(f.name) + '">' + icon(f.name) + '<span>' + h(f.name) + '</span></button>' +
-        (admin ? '<button type="button" class="ghost" data-act="formdel" data-id="' + it.id + '" data-fk="' + f.key + '" title="이 양식 지우기" aria-label="이 양식 지우기">' + ico('x') + '</button>' : '');
+      return '<span class="fgrp">' + '<button type="button" class="sub" data-act="form" data-id="' + it.id + '" data-fk="' + f.key + '" title="' + h(f.name) + '">' + icon(f.name) + '<span>' + h(f.name) + '</span></button>' +
+        (admin ? '<button type="button" class="ghost" data-act="formdel" data-id="' + it.id + '" data-fk="' + f.key + '" title="이 양식 지우기" aria-label="이 양식 지우기">' + ico('x') + '</button>' : '') + '</span>';
     }).join('') + (l.length > 1 && !admin ? '<button type="button" class="sub" data-act="formall" data-id="' + it.id + '">' + ico('download') + '양식 ' + l.length + '개 모두 받기</button>' : '') + '</div>';
   }
   function copyText(title, text) {
