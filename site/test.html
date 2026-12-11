@@ -22,7 +22,8 @@
   .wait { background:#f6eed6; color:var(--wait); }
   .detail { margin:6px 0 0; color:var(--muted); font-size:.92rem; word-break:break-all; }
   .ctrl { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
-  input[type=password], input[type=tel] { padding:10px 12px; font-size:1.1rem; letter-spacing:.3em; width:10em; border:1px solid #cfc8b8; border-radius:8px; }
+  #code { padding:10px 12px; font-size:1.1rem; letter-spacing:.3em; width:10em; border:1px solid #cfc8b8; border-radius:8px; -webkit-text-security:disc; text-security:disc; }
+  #code.peek { -webkit-text-security:none; text-security:none; }
   input[type=file] { font-size:.95rem; max-width:100%; }
   button { padding:10px 16px; font-size:1rem; border:0; border-radius:8px; background:var(--roof); color:#fff; font-weight:700; cursor:pointer; }
   button.sub { background:#e8e1d2; color:var(--ink); }
@@ -44,11 +45,12 @@
 
     <li id="s2"><div class="head"><span>2. 입장 코드로 들어가기</span><span class="badge wait">대기</span></div>
       <div class="ctrl">
-        <input id="code" type="password" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+        <input id="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
         <button id="peek" class="sub" type="button">숫자 보기</button>
         <button id="login">들어가기</button>
         <button id="create" class="sub" style="display:none">이 번호로 시험 계정 처음 만들기</button>
       </div>
+      <p id="echo" style="margin:6px 0 0;font-weight:700;color:#1f5c39"></p>
       <p class="detail"></p></li>
 
     <li id="s3"><div class="head"><span>3. 파일 올리기(나눠 저장)</span><span class="badge wait">대기</span></div>
@@ -139,11 +141,21 @@
 
   // 2. 입장
   // 숫자 보기 단추
+  // 칸 종류는 그대로 두고 가림 표시만 켜고 끈다. 아래 줄에도 입력한 숫자를 보여 준다.
+  function showDigits() {
+    var on = $('code').classList.contains('peek');
+    $('echo').textContent = on ? ('입력한 숫자: ' + ($('code').value || '(없음)')) : '';
+  }
   $('peek').onclick = function () {
-    var show = $('code').type === 'password';
-    $('code').type = show ? 'tel' : 'password';
-    $('peek').textContent = show ? '숫자 숨기기' : '숫자 보기';
+    $('code').classList.toggle('peek');
+    $('peek').textContent = $('code').classList.contains('peek') ? '숫자 숨기기' : '숫자 보기';
+    showDigits();
+    $('code').focus();
   };
+  $('code').addEventListener('input', function () {
+    $('code').value = $('code').value.replace(/\D/g, '').slice(0, 6);
+    showDigits();
+  });
   $('code').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('login').click(); });
 
   // 걸린 시간을 1초마다 보여 주고, 20초가 넘으면 멈춤 안내
