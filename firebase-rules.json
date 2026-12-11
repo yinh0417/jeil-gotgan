@@ -3,6 +3,33 @@
     "test": {
       ".read": "auth != null && auth.token.email === 'gotgan-staff@jeil-gotgan.test'",
       ".write": "auth != null && auth.token.email === 'gotgan-staff@jeil-gotgan.test'"
+    },
+    "library": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "chunks": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "links": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "settings": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "groups": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "logs": {
+      ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "auth != null && !data.exists() && newData.child('kind').val() === 'locked-download'"
+      }
     }
   }
 }
