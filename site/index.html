@@ -154,6 +154,7 @@
   .item h3 { margin:0; font-size:17px; font-weight:700; line-height:1.4; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .item .desc { margin:12px 0 0; white-space:pre-line; font-size:14px; color:var(--ink-2); }
   .item .meta { color:var(--muted); font-size:13px; margin-top:4px; font-variant-numeric:tabular-nums; display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+  .item .meta > span:not(.stamp):not(:first-child)::before { content:"·"; margin-right:8px; color:var(--muted); }
   .item .meta.donemsg { margin-top:12px; color:var(--roof-ink); }
   .pill { font-size:12px; font-weight:500; line-height:20px; border-radius:4px; padding:0 6px; }
   .pill.ok { background:var(--roof-soft); color:var(--roof-ink); }
@@ -180,7 +181,7 @@
   table.grid input, table.grid select { padding:4px 8px; min-height:32px; }
   /* 제출 현황 막대 */
   .stat { margin-top:16px; padding-top:16px; border-top:1px solid var(--hair); }
-  .stat .count { display:flex; align-items:baseline; gap:8px; font-size:14px; color:var(--ink-2); }
+  .stat .count { display:flex; align-items:baseline; gap:2px; font-size:14px; color:var(--ink-2); }
   .stat .count b { font-size:22px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2; }
   .stat .bar { height:6px; background:var(--raised); border-radius:3px; overflow:hidden; margin-top:8px; }
   .stat .bar i { display:block; height:100%; background:var(--roof); border-radius:3px; transition:width .4s var(--ease); }
