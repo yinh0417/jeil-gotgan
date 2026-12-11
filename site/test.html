@@ -45,6 +45,7 @@
     <li id="s2"><div class="head"><span>2. 입장 코드로 들어가기</span><span class="badge wait">대기</span></div>
       <div class="ctrl">
         <input id="code" type="password" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+        <button id="peek" class="sub" type="button">숫자 보기</button>
         <button id="login">들어가기</button>
         <button id="create" class="sub" style="display:none">이 번호로 시험 계정 처음 만들기</button>
       </div>
@@ -137,31 +138,53 @@
   }
 
   // 2. 입장
+  // 숫자 보기 단추
+  $('peek').onclick = function () {
+    var show = $('code').type === 'password';
+    $('code').type = show ? 'tel' : 'password';
+    $('peek').textContent = show ? '숫자 숨기기' : '숫자 보기';
+  };
+  $('code').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('login').click(); });
+
+  // 걸린 시간을 1초마다 보여 주고, 20초가 넘으면 멈춤 안내
+  function timed(label, promise) {
+    var t0 = Date.now();
+    var tick = setInterval(function () {
+      var s = Math.floor((Date.now() - t0) / 1000);
+      set(2, 'wait', label + ' ' + s + '초' + (s >= 10 ? ' (오래 걸립니다. 학교망이 막고 있을 수 있어요)' : ''));
+    }, 1000);
+    set(2, 'wait', label + ' 0초');
+    var limit = new Promise(function (_, rej) { setTimeout(function () { rej({ code: 'network-timeout', message: '20초 동안 응답이 없습니다' }); }, 20000); });
+    return Promise.race([promise, limit]).then(function (v) { clearInterval(tick); return { v: v, sec: ((Date.now() - t0) / 1000).toFixed(1) }; },
+      function (e) { clearInterval(tick); e.sec = ((Date.now() - t0) / 1000).toFixed(1); throw e; });
+  }
+  function busy(on) { $('login').disabled = on; $('create').disabled = on; }
+
   $('login').onclick = function () {
     var code = $('code').value.trim();
     if (!/^\d{6}$/.test(code)) { toast('숫자 6자리를 넣어 주세요.'); return; }
-    set(2, 'wait', '들어가는 중...');
-    auth.signInWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
-      set(2, 'ok', '입장 코드로 들어갔습니다');
+    busy(true);
+    timed('들어가는 중...', auth.signInWithEmailAndPassword(STAFF_EMAIL, code)).then(function (r) {
+      set(2, 'ok', '입장 코드로 들어갔습니다 · ' + r.sec + '초 걸림');
       $('create').style.display = 'none';
       $('up').disabled = false;
     }).catch(function (e) {
-      set(2, 'bad', '들어가지 못했습니다: ' + msgOf(e) + '. 처음 하는 시험이면 아래 단추로 시험 계정을 만드세요.');
+      set(2, 'bad', '들어가지 못했습니다(' + e.sec + '초): ' + msgOf(e) + '. 처음 하는 시험이면 아래 단추로 시험 계정을 만드세요.');
       $('create').style.display = '';
-    });
+    }).then(function () { busy(false); });
   };
   $('create').onclick = function () {
     var code = $('code').value.trim();
     if (!/^\d{6}$/.test(code)) { toast('숫자 6자리를 넣어 주세요.'); return; }
-
-    auth.createUserWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
-      set(2, 'ok', '시험 계정을 만들고 들어갔습니다');
+    busy(true);
+    timed('시험 계정 만드는 중...', auth.createUserWithEmailAndPassword(STAFF_EMAIL, code)).then(function (r) {
+      set(2, 'ok', '시험 계정을 만들고 들어갔습니다 · ' + r.sec + '초 걸림');
       $('create').style.display = 'none';
       $('up').disabled = false;
     }).catch(function (e) {
       if ((e.code || '').indexOf('email-already-in-use') >= 0) set(2, 'bad', '시험 계정은 이미 있습니다. 번호가 틀린 것 같습니다.');
-      else set(2, 'bad', '계정을 만들지 못했습니다: ' + msgOf(e));
-    });
+      else set(2, 'bad', '계정을 만들지 못했습니다(' + e.sec + '초): ' + msgOf(e));
+    }).then(function () { busy(false); });
   };
 
   // 도우미
