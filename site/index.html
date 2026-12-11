@@ -1046,7 +1046,16 @@
   function latestSubs(it) {
     return db.ref('subs/' + it.id).once('value').then(function (s) {
       var out = {};
-      s.forEach(function (who) { var last = null; who.forEach(function (x) { var v = x.val(); if (!last || (v.at || 0) >= (last.at || 0)) last = v; }); if (last) out[who.key] = last; });
+      var names = staffNames();
+      s.forEach(function (who) {
+        who.forEach(function (x) {
+          var v = x.val(), nm = v.who || who.key, p = parseStaffLine(nm);
+          // 예전에 "이름 부서 …" 통째로 저장된 제출은 명단의 이름으로 합친다
+          if (names.indexOf(nm) < 0 && p && names.indexOf(p.name) >= 0) { nm = p.name; v = Object.assign({}, v, { who: nm }); }
+          var k = nkey(nm);
+          if (!out[k] || (v.at || 0) >= (out[k].at || 0)) out[k] = v;
+        });
+      });
       return out;
     });
   }
@@ -1097,8 +1106,9 @@
     latestSubs(it).then(function (subs) {
       var rows = [['이름', '부서', '담임 반', '제출', '낸 때', '늦음', '답', '파일']];
       var tg = targets(it), seen = {};
-      tg.forEach(function (p) { seen[nkey(p.name)] = 1; var x = subs[nkey(p.name)]; rows.push([p.name, p.dept, p.room, x ? '제출' : '미제출', x ? stamp(x.at) : '', x && x.late ? '늦음' : '', x ? x.answer || '' : '', x && x.file ? x.file.name : '']); });
-      Object.keys(subs).forEach(function (k) { if (!seen[k]) { var x = subs[k]; rows.push([x.who, '', '', '제출(대상 밖)', stamp(x.at), x.late ? '늦음' : '', x.answer || '', x.file ? x.file.name : '']); } });
+      function xstamp(t) { var d = new Date(t); return '="' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '"'; }
+      tg.forEach(function (p) { seen[nkey(p.name)] = 1; var x = subs[nkey(p.name)]; rows.push([p.name, p.dept, p.room, x ? '제출' : '미제출', x ? xstamp(x.at) : '', x && x.late ? '늦음' : '', x ? x.answer || '' : '', x && x.file ? x.file.name : '']); });
+      Object.keys(subs).forEach(function (k) { if (!seen[k]) { var x = subs[k]; rows.push([x.who, '', '', '제출(대상 밖)', xstamp(x.at), x.late ? '늦음' : '', x.answer || '', x.file ? x.file.name : '']); } });
       save(enc.encode(csv(rows)), name + '_제출현황.csv', 'text/csv'); toast('엑셀에서 열리는 파일(CSV)로 받았습니다.');
     }, function (e) { toast('받지 못했습니다: ' + fail(e)); });
   }
