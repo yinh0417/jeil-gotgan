@@ -93,6 +93,8 @@
   nav.tabs { position:sticky; top:52px; z-index:4; background:#fff; border-bottom:1px solid var(--line); display:flex; justify-content:center; gap:4px; padding:0 8px; }
   nav.tabs button { background:transparent; color:var(--muted); border-radius:0; padding:12px 18px; border-bottom:3px solid transparent; font-size:1rem; }
   nav.tabs button.on { color:var(--roof-dark); border-bottom-color:var(--roof); }
+  .due-note { display:block; width:100%; text-align:left; margin:0 0 12px; background:#fff4e5; color:#7a4b00; border:1px solid #f0c27b; font-weight:600; }
+  .due-note.hidden { display:none; }
   .cnt-badge { background:var(--bad); color:#fff; border-radius:999px; font-size:.72rem; padding:1px 7px; margin-left:6px; vertical-align:2px; }
 
   /* 제출 항목 */
@@ -198,6 +200,7 @@
     </div>
 
     <div id="view-lib">
+    <button type="button" id="due-note" class="due-note hidden"></button>
     <input id="q" class="search" type="search" placeholder="파일 이름으로 찾기">
 
     <div id="links-wrap">
@@ -434,6 +437,7 @@
     S.subSig = ''; render(); window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function (b) { b.onclick = function () { setTab(b.getAttribute('data-tab')); }; });
+  $('due-note').onclick = function () { setTab('sub'); };
   $('who').onclick = function () { if (!S.admin && staffNames().length) pickName(); };
   $('menu-out').onclick = function () { auth.signOut(); };
   $('menu-admin').onclick = function () {
@@ -838,6 +842,8 @@
     var me_ = myName();
     var pending = S.admin ? [] : items.filter(function (it) { return !isClosed(it) && mine(it) && !doneOf(it, me_); });
     $('sub-badge').textContent = pending.length; show('sub-badge', pending.length > 0);
+    $('due-note').textContent = '📮 낼 것이 ' + pending.length + '건 있습니다. 양식 받기와 제출은 "제출하기" 탭에서 →';
+    show('due-note', pending.length > 0);
     if (S.tab !== 'sub') return;
     var sig = JSON.stringify([S.admin, S.items, S.admin ? S.done : items.map(function (it) { return doneOf(it, me_); }), S.settings.staff, S.settings.rooms, me_]);
     if (sig === S.subSig) return; S.subSig = sig;
