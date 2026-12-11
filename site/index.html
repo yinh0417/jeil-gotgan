@@ -781,10 +781,24 @@
       return sha(b).then(function (hx) { if (meta.sha && hx !== meta.sha) throw new Error('받은 파일이 원본과 다릅니다.'); save(b, saveName || meta.name, meta.type); });
     }).catch(function (e) { toast('받지 못했습니다: ' + (e.message || fail(e)), 6000); }).then(function () { busy = false; prog(null); });
   }
-  function pickOne(cb) {
-    var inp = document.createElement('input'); inp.type = 'file';
-    inp.onchange = function () { if (inp.files[0]) cb(inp.files[0]); };
+  function pickMany(cb) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+    inp.onchange = function () { var l = Array.prototype.slice.call(inp.files || []); if (l.length) cb(l); };
     inp.click();
+  }
+  // 양식: 예전 한 개(form) + 여러 개(forms/{key})
+  function formsOf(it) {
+    var out = [];
+    if (it.form) out.push(Object.assign({ key: '_one' }, it.form));
+    Object.keys(it.forms || {}).forEach(function (k) { out.push(Object.assign({ key: k }, it.forms[k])); });
+    return out.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  }
+  function formButtons(it, admin) {
+    var l = formsOf(it); if (!l.length) return '';
+    return '<div class="btnrow">' + l.map(function (f) {
+      return '<button type="button" class="sub" data-act="form" data-id="' + it.id + '" data-fk="' + f.key + '">📄 ' + h(f.name) + '</button>' +
+        (admin ? '<button type="button" class="ghost" data-act="formdel" data-id="' + it.id + '" data-fk="' + f.key + '" title="이 양식 지우기">×</button>' : '');
+    }).join('') + (l.length > 1 && !admin ? '<button type="button" data-act="formall" data-id="' + it.id + '">양식 ' + l.length + '개 모두 받기</button>' : '') + '</div>';
   }
   function copyText(title, text) {
     var copied = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(text).then(function () { return true; }, function () { return false; }) : Promise.resolve(false);
@@ -828,7 +842,7 @@
     var html = '<div class="item' + (d ? ' done' : '') + '" id="it-' + it.id + '"><h3>' + h(it.title) + ' ' + pill + '</h3>' +
       '<div class="meta">' + h(dueText(it)) + (it.late && overdue(it) && !it.closed ? ' · 늦게 내기 허용' : '') + '</div>' +
       (it.desc ? '<div class="desc">' + h(it.desc) + '</div>' : '') +
-      (it.form ? '<div class="btnrow"><button type="button" class="sub" data-act="form" data-id="' + it.id + '">📄 양식 받기 (' + h(it.form.name) + ')</button></div>' : '');
+      formButtons(it, false);
     if (d) html += '<div class="meta" style="margin-top:8px">✔ ' + stamp(d.at) + '에 냈습니다' + (d.n > 1 ? ' (' + d.n + '번째)' : '') + (closed ? '' : ' · 마감 전까지 다시 낼 수 있습니다') + '</div>';
     if (closed) return html + '</div>';
     html += '<div class="form">';
@@ -857,6 +871,7 @@
     return '<div class="item" id="it-' + it.id + '"><h3>' + h(it.title) + ' ' + state + '</h3>' +
       '<div class="meta">' + h(dueText(it)) + ' · 대상: ' + h(targetText(it)) + ' · ' + MODE_TEXT[it.mode] + (it.late ? ' · 늦게 내기 허용' : '') + '</div>' +
       (it.desc ? '<div class="desc">' + h(it.desc) + '</div>' : '') +
+      formButtons(it, true) +
       '<div class="stat"><b>' + (it.mode === 'table' ? '담임 ' : '대상 ') + tg.length + '명 중 ' + got.length + '명 ' + (it.mode === 'table' ? '다 채움' : '제출') + '</b>' +
       (miss.length ? '<div class="miss">' + (it.mode === 'table' ? '덜 채움: ' : '미제출: ') + miss.slice(0, 30).map(function (p) { return h(p.name) + (it.mode === 'table' && p.room ? '(' + p.room + ')' : ''); }).join(', ') + (miss.length > 30 ? ' 외 ' + (miss.length - 30) + '명' : '') + '</div>' : '') +
       (!tg.length ? '<div class="miss">대상이 0명입니다. 교직원 명단(부서·담임 반)을 확인하세요.</div>' : '') + '</div>' +
@@ -865,7 +880,7 @@
       '<button type="button" class="sub" data-act="excel" data-id="' + it.id + '">엑셀 받기</button>' +
       '<button type="button" class="sub" data-act="notice" data-id="' + it.id + '">안내 문구</button>' +
       '<button type="button" class="sub" data-act="remind" data-id="' + it.id + '">독촉 문구</button>' +
-      '<button type="button" class="sub" data-act="formup" data-id="' + it.id + '">' + (it.form ? '양식 바꾸기' : '양식 올리기') + '</button>' +
+      '<button type="button" class="sub" data-act="formup" data-id="' + it.id + '">양식 올리기' + (formsOf(it).length ? ' (' + formsOf(it).length + '개 있음)' : '') + '</button>' +
       '<button type="button" class="sub" data-act="edit" data-id="' + it.id + '">고치기</button>' +
       '<button type="button" class="sub" data-act="close" data-id="' + it.id + '">' + (it.closed ? '다시 열기' : '닫기') + '</button>' +
       '<button type="button" class="sub" data-act="del" data-id="' + it.id + '">지우기</button>' +
@@ -877,7 +892,23 @@
     var t = ev.target.closest && ev.target.closest('[data-act]'); if (!t) return;
     var act = t.getAttribute('data-act'), id = t.getAttribute('data-id'), it = S.items[id];
     if (act === 'pickname') return pickName();
-    if (act === 'form' && it && it.form) return fetchSave('chunks/' + it.form.id, it.form);
+    if (act === 'form' && it) {
+      var fk = t.getAttribute('data-fk'), fm = formsOf(it).filter(function (f) { return f.key === fk; })[0];
+      return fm && fetchSave('chunks/' + fm.id, fm);
+    }
+    if (act === 'formall' && it) {
+      var fl = formsOf(it), fi = 0;
+      return (function nextForm() { if (fi >= fl.length) return toast('양식 ' + fl.length + '개를 받았습니다.'); var f = fl[fi++]; fetchSave('chunks/' + f.id, f).then(nextForm); })();
+    }
+    if (act === 'formdel' && it) {
+      var dk = t.getAttribute('data-fk'), dm = formsOf(it).filter(function (f) { return f.key === dk; })[0];
+      if (!dm) return;
+      return confirmBox('양식 지우기', '"' + dm.name + '" 양식을 지울까요?', '지우기').then(function (yes) {
+        if (!yes) return;
+        db.ref('items/' + it.id + (dk === '_one' ? '/form' : '/forms/' + dk)).remove().then(function () { return db.ref('chunks/' + dm.id).remove(); })
+          .then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
+      });
+    }
     if (act === 'submit' && it) return submitItem(it);
     if (act === 'table' && it) return openTable(it, (person(myName()) || {}).room);
     if (act === 'status' && it) return showStatus(it);
@@ -888,13 +919,23 @@
       if (!miss.length) return modal({ title: '독촉 문구', text: '대상 ' + targets(it).length + '명이 모두 냈습니다. 독촉할 사람이 없습니다. 👍', cancel: false, ok: '닫기' });
       return copyText('독촉 문구', '📌 [제일곳간] ' + it.title + (it.due ? ' (마감 ' + dueDay(it.due) + ')' : '') + '\n아직 내지 않으신 분: ' + miss.join(', ') + '\n바로 열기: ' + itemUrl(it.id));
     }
-    if (act === 'formup' && it) return pickOne(function (f) {
-      if (f.size > MAX) return toast('10MB가 넘는 파일은 올릴 수 없습니다.');
-      if (busy) return; busy = true;
-      var fid = db.ref('chunks').push().key, old = it.form;
-      fileToStore('chunks/' + fid, f, '양식').then(function (m) { m.id = fid; return db.ref('items/' + it.id + '/form').set(m); })
-        .then(function () { if (old) db.ref('chunks/' + old.id).remove(); toast('양식을 올렸습니다.'); }, function (e) { toast('올리지 못했습니다: ' + fail(e)); })
-        .then(function () { busy = false; prog(null); });
+    if (act === 'formup' && it) return pickMany(function (list) {
+      if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
+      var big = list.filter(function (f) { return f.size > MAX; }), ok = list.filter(function (f) { return f.size <= MAX; });
+      if (big.length) toast('10MB가 넘어 빼고 올립니다: ' + big.map(function (f) { return f.name; }).join(', '), 6000);
+      if (!ok.length) return;
+      busy = true;
+      var i = 0, done = 0, errs = [];
+      (function next() {
+        if (i >= ok.length) {
+          busy = false; prog(null);
+          return errs.length ? modal({ title: '올리지 못한 양식', text: errs.join('\n'), cancel: false, ok: '확인' }) : toast('양식 ' + done + '개를 올렸습니다.');
+        }
+        var f = ok[i++], fid = db.ref('chunks').push().key;
+        fileToStore('chunks/' + fid, f, '양식 (' + i + '/' + ok.length + ') "' + f.name + '"').then(function (m) { m.id = fid; return db.ref('items/' + it.id + '/forms/' + fid).set(m); })
+          .then(function () { done++; }, function (e) { errs.push(f.name + ': ' + fail(e)); db.ref('chunks/' + fid).remove().catch(function () {}); })
+          .then(next);
+      })();
     });
     if (act === 'edit' && it) return itemModal(it);
     if (act === 'close' && it) return db.ref('items/' + it.id + '/closed').set(!it.closed);
@@ -1037,7 +1078,7 @@
     db.ref('subs/' + it.id).once('value').then(function (s) {
       var jobs = [];
       s.forEach(function (who) { who.forEach(function (x) { var f = x.val().file; if (f && f.id) jobs.push(db.ref('subchunks/' + f.id).remove()); }); });
-      if (it.form) jobs.push(db.ref('chunks/' + it.form.id).remove());
+      formsOf(it).forEach(function (f) { jobs.push(db.ref('chunks/' + f.id).remove()); });
       jobs.push(db.ref('subs/' + it.id).remove(), db.ref('done/' + it.id).remove(), db.ref('tables/' + it.id).remove());
       return Promise.all(jobs);
     }).then(function () { return db.ref('items/' + it.id).remove(); }).then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
@@ -1082,6 +1123,7 @@
         return { name: m[1].trim(), choices: (m[2] || '').split('/').map(function (x) { return x.trim(); }).filter(Boolean) };
       }).filter(function (c) { return c && c.name; });
       if (it.form) rec.form = it.form;
+      if (it.forms) rec.forms = it.forms;
       rec.at = it.at || firebase.database.ServerValue.TIMESTAMP;
       var ref = it.id ? db.ref('items/' + it.id) : db.ref('items').push();
       ref.set(rec).then(function () {
