@@ -66,6 +66,8 @@
   </ol>
 
   <div id="summary"></div>
+  <textarea id="copyBox" rows="8" style="display:none;width:100%;margin-top:10px;font-size:.9rem" readonly></textarea>
+  <div id="toast" style="display:none;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b2a27;color:#fff;padding:12px 18px;border-radius:10px;font-weight:700;max-width:90%;z-index:10"></div>
   <div class="ctrl">
     <button id="copy" class="sub" disabled>결과 복사</button>
     <button id="clean" class="sub" disabled>시험 파일 지우기</button>
@@ -87,6 +89,14 @@
   var LOCK_PW = '시험용비밀번호';   // 5번 단계 암호화 시험용
 
   var $ = function (id) { return document.getElementById(id); };
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.style.display = 'none'; }, 4000);
+  }
+  function showCopy(text) {
+    var a = $('copyBox'); a.value = text; a.style.display = 'block'; a.select();
+    toast('아래 상자의 글을 길게 눌러(또는 Ctrl+C) 복사하세요.');
+  }
   var results = {};
   var ua = navigator.userAgent;
   var device = /iPhone|iPad/.test(ua) ? '아이폰·아이패드' : /Android/.test(ua) ? '안드로이드' : /Windows/.test(ua) ? '윈도우 PC' : '기타 기기';
@@ -129,7 +139,7 @@
   // 2. 입장
   $('login').onclick = function () {
     var code = $('code').value.trim();
-    if (!/^\d{6}$/.test(code)) { alert('숫자 6자리를 넣어 주세요.'); return; }
+    if (!/^\d{6}$/.test(code)) { toast('숫자 6자리를 넣어 주세요.'); return; }
     set(2, 'wait', '들어가는 중...');
     auth.signInWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
       set(2, 'ok', '입장 코드로 들어갔습니다');
@@ -142,8 +152,8 @@
   };
   $('create').onclick = function () {
     var code = $('code').value.trim();
-    if (!/^\d{6}$/.test(code)) { alert('숫자 6자리를 넣어 주세요.'); return; }
-    if (!confirm('이 번호를 시험용 입장 코드로 정할까요? 다른 기기에서도 같은 번호를 쓰게 됩니다.')) return;
+    if (!/^\d{6}$/.test(code)) { toast('숫자 6자리를 넣어 주세요.'); return; }
+
     auth.createUserWithEmailAndPassword(STAFF_EMAIL, code).then(function () {
       set(2, 'ok', '시험 계정을 만들고 들어갔습니다');
       $('create').style.display = 'none';
@@ -216,8 +226,8 @@
   // 3~5. 올리기 → 내려받기 → 암호화
   $('up').onclick = async function () {
     var f = $('file').files[0];
-    if (!f) { alert('시험할 파일을 하나 고르세요(한글·엑셀 파일 등).'); return; }
-    if (f.size > MAX) { alert('10MB 이하 파일로 시험해 주세요.'); return; }
+    if (!f) { toast('시험할 파일을 하나 고르세요(한글·엑셀 파일 등).'); return; }
+    if (f.size > MAX) { toast('10MB 이하 파일로 시험해 주세요.'); return; }
     $('up').disabled = true;
     var pg = $('pg'); pg.style.display = 'block'; pg.value = 0;
     var t0 = Date.now();
@@ -271,15 +281,15 @@
     var text = '[제일곳간 배포 시험 - Firebase]\n기기: ' + results.device +
       '\n1. 페이지: ' + results.s1 + '\n2. 입장: ' + (results.s2 || '-') + '\n3. 올리기: ' + (results.s3 || '-') +
       '\n4. 내려받기: ' + (results.s4 || '-') + '\n5. 암호화: ' + (results.s5 || '-') + '\n결과: ' + (results.summary || '-');
-    navigator.clipboard.writeText(text).then(function () { alert('복사했습니다.'); }, function () { prompt('아래 글을 복사하세요', text); });
+    navigator.clipboard.writeText(text).then(function () { toast('복사했습니다.'); }, function () { showCopy(text); });
   };
 
   $('clean').onclick = function () {
     var keys = [uploadedKey, lockedKey].filter(Boolean);
     Promise.all(keys.map(function (k) {
       return Promise.all([db.ref(ROOT + '/files/' + k).remove(), db.ref(ROOT + '/chunks/' + k).remove()]);
-    })).then(function () { alert('이 기기에서 올린 시험 파일을 지웠습니다.'); $('clean').disabled = true; uploadedKey = lockedKey = null; },
-      function (e) { alert('지우지 못했습니다: ' + msgOf(e)); });
+    })).then(function () { toast('이 기기에서 올린 시험 파일을 지웠습니다.'); $('clean').disabled = true; uploadedKey = lockedKey = null; },
+      function (e) { toast('지우지 못했습니다: ' + msgOf(e)); });
   };
 })();
 </script>
