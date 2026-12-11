@@ -308,6 +308,9 @@
     s.className = all ? 'ok' : 'bad';
     s.textContent = all ? '모두 통과! 이 기기와 이 망에서 제일곳간 구조가 그대로 돌아갑니다.' : '막힌 단계가 있습니다. "결과 복사"를 눌러 Claude에게 붙여 주세요.';
     results.summary = s.textContent;
+    // 결과를 데이터베이스에도 남긴다(붙여 넣기 없이 관리자가 콘솔에서 확인)
+    db.ref(ROOT + '/results').push(Object.assign({ at: firebase.database.ServerValue.TIMESTAMP, ua: navigator.userAgent.slice(0, 200) }, results))
+      .then(function () { toast('결과를 저장했습니다. 붙여 넣지 않아도 됩니다.'); }, function () {});
     $('copy').disabled = false; $('clean').disabled = !(uploadedKey || lockedKey);
     $('up').disabled = false;
   }
