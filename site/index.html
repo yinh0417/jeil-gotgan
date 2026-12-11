@@ -864,7 +864,7 @@
       '<button type="button" data-act="status" data-id="' + it.id + '">현황 보기</button>' +
       '<button type="button" class="sub" data-act="excel" data-id="' + it.id + '">엑셀 받기</button>' +
       '<button type="button" class="sub" data-act="notice" data-id="' + it.id + '">안내 문구</button>' +
-      (miss.length ? '<button type="button" class="sub" data-act="remind" data-id="' + it.id + '">독촉 문구</button>' : '') +
+      '<button type="button" class="sub" data-act="remind" data-id="' + it.id + '">독촉 문구</button>' +
       '<button type="button" class="sub" data-act="formup" data-id="' + it.id + '">' + (it.form ? '양식 바꾸기' : '양식 올리기') + '</button>' +
       '<button type="button" class="sub" data-act="edit" data-id="' + it.id + '">고치기</button>' +
       '<button type="button" class="sub" data-act="close" data-id="' + it.id + '">' + (it.closed ? '다시 열기' : '닫기') + '</button>' +
@@ -885,6 +885,7 @@
     if (act === 'notice' && it) return copyText('안내 문구', '📌 [제일곳간] ' + it.title + (it.due ? '\n마감: ' + dueDay(it.due) : '') + '\n대상: ' + targetText(it) + '\n바로 열기: ' + itemUrl(it.id));
     if (act === 'remind' && it) {
       var miss = targets(it).filter(function (p) { return !doneOf(it, p.name); }).map(function (p) { return p.name; });
+      if (!miss.length) return modal({ title: '독촉 문구', text: '대상 ' + targets(it).length + '명이 모두 냈습니다. 독촉할 사람이 없습니다. 👍', cancel: false, ok: '닫기' });
       return copyText('독촉 문구', '📌 [제일곳간] ' + it.title + (it.due ? ' (마감 ' + dueDay(it.due) + ')' : '') + '\n아직 내지 않으신 분: ' + miss.join(', ') + '\n바로 열기: ' + itemUrl(it.id));
     }
     if (act === 'formup' && it) return pickOne(function (f) {
