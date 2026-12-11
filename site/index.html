@@ -69,6 +69,9 @@
   .gate .echo { min-height:20px; margin-top:4px; font-size:16px; color:var(--roof-ink); font-variant-numeric:tabular-nums; }
   .gate .switch { margin-top:16px; }
   .gate .switch button { font-size:16px; }
+  .gate .install { margin-top:24px; padding-top:20px; border-top:1px solid var(--hair); }
+  .gate .install button { width:100%; }
+  .gate .install .note { margin:8px 0 0; font-size:15px; }
 
   /* 이름 고르기 */
   .names { display:grid; grid-template-columns:repeat(auto-fill, minmax(96px,1fr)); gap:8px; margin-top:12px; max-height:52vh; overflow:auto; }
@@ -242,6 +245,7 @@
     header.top h1 { font-size:18px; }
     header.top .who { font-size:15px; }
     header.top h1 img { display:none; }
+    #install-top { display:none !important; }
     header.top button { padding:0 10px; }
     nav.tabs button { flex:1; padding:0 8px; }
     main { padding:16px 12px 96px; }
@@ -276,6 +280,10 @@
     <button id="enter" class="go">들어가기</button>
     <div class="msg" id="gate-msg"></div>
     <div class="switch"><button id="gate-switch" class="ghost" type="button">관리자 코드로 들어가기</button></div>
+    <div class="install hidden" id="install-wrap">
+      <button id="install-btn" class="sub" type="button">PC에 앱으로 설치</button>
+      <p class="note">한 번 설치하면 바탕화면 아이콘으로 바로 열립니다</p>
+    </div>
   </div>
 </section>
 
@@ -294,6 +302,7 @@
   <header class="top">
     <h1><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간<span id="admin-badge" class="badge-admin hidden">관리자</span></h1>
     <span class="who" id="who"></span>
+    <button id="install-top" class="hidden" type="button" title="이 컴퓨터에 제일곳간 앱 설치">앱 설치</button>
     <button id="menu-admin" type="button" title="관리자 코드로 들어가기">관리자</button>
     <button id="menu-out" type="button">나가기</button>
   </header>
@@ -1399,6 +1408,21 @@
         db.ref('settings/rooms').set(v.r.trim()).then(function () { toast(roomList().length + '개 반을 저장했습니다.'); });
       });
   };
+
+  /* PC 앱 설치: 크롬·엣지가 설치를 허락하면 단추를 보여 주고, 누르면 설치 창을 띄움 */
+  var installEvt = null;
+  $('install-btn').innerHTML = ico('download') + 'PC에 앱으로 설치';
+  function installShow(on) { show('install-wrap', on); show('install-top', on); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEvt = e; installShow(true); });
+  window.addEventListener('appinstalled', function () { installEvt = null; installShow(false); toast('설치했습니다. 바탕화면이나 시작 메뉴의 제일곳간 아이콘으로 여세요.', 6000); });
+  function doInstall() {
+    if (!installEvt) return;
+    installEvt.prompt();
+    installEvt.userChoice.then(function () { installEvt = null; installShow(false); });
+  }
+  $('install-btn').onclick = doInstall;
+  $('install-top').onclick = doInstall;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 })();
 </script>
 </body>
