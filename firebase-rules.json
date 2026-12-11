@@ -24,6 +24,30 @@
       ".read": "auth != null",
       ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
     },
+    "items": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'"
+    },
+    "done": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      "$item": { "$who": { ".write": "auth != null" } }
+    },
+    "subs": {
+      ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      "$item": { "$who": { "$sid": { ".write": "auth != null && !data.exists() && newData.child('who').exists()" } } }
+    },
+    "subchunks": {
+      ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      "$id": { "$i": { ".write": "auth != null && !data.exists()" } }
+    },
+    "tables": {
+      ".read": "auth != null",
+      ".write": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
+      "$item": { "$room": { ".write": "auth != null" } }
+    },
     "logs": {
       ".read": "auth != null && auth.token.email === 'gotgan-admin@jeil-gotgan.test'",
       ".indexOn": ["at"],
