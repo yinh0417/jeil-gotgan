@@ -5,57 +5,67 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>제일곳간 · 입장 코드 바꾸기</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=2">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
-  :root { --roof:#2f7d4f; --roof-dark:#1f5c39; --wall:#fbf7ef; --ink:#2b2a27; --muted:#6b675f; --ok:#1f7a45; --bad:#b3261e; }
+  :root { --bg:#f7f6f3; --card:#fff; --raised:#f1efea; --hair:rgba(31,27,22,.09); --hair-strong:rgba(31,27,22,.16);
+          --ink:#1f1b16; --ink-2:#5e554a; --muted:#7b7266; --roof:#2f7d4f; --roof-ink:#22603c; --bad:#c23b2f; --ease:cubic-bezier(.22,1,.36,1); }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--wall); color:var(--ink); line-height:1.6; }
-  header { background:var(--roof); color:#fff; padding:20px 20px 16px; }
-  header h1 { margin:0; font-size:1.35rem; }
-  header p { margin:4px 0 0; opacity:.85; font-size:.92rem; }
-  main { max-width:520px; margin:0 auto; padding:20px; }
-  .card { background:#fff; border:1px solid #e6dfcf; border-radius:10px; padding:18px; }
-  label { display:block; font-weight:700; margin:14px 0 6px; }
+  body { margin:0; font-family:"Pretendard Variable","Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; background:var(--bg); color:var(--ink);
+         font-size:15px; line-height:1.6; word-break:keep-all; overflow-wrap:anywhere; -webkit-font-smoothing:antialiased; }
+  header { height:56px; background:var(--card); border-bottom:1px solid var(--hair); padding:0 16px; display:flex; align-items:center; gap:8px; font-weight:700; font-size:17px; }
+  header img { width:28px; height:28px; border-radius:7px; }
+  main { max-width:520px; margin:0 auto; padding:32px 16px 64px; }
+  main > h1 { margin:0; font-size:24px; font-weight:700; line-height:1.3; }
+  main > .lead { margin:8px 0 24px; color:var(--ink-2); font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--hair); border-radius:12px; padding:24px; }
+  label { display:block; font-weight:500; font-size:14px; margin:20px 0 8px; }
   label:first-child { margin-top:0; }
   .row { display:flex; gap:8px; align-items:center; }
-  .code { padding:10px 12px; font-size:1.2rem; letter-spacing:.3em; width:10em; border:1px solid #cfc8b8; border-radius:8px;
-          -webkit-text-security:disc; text-security:disc; }
+  .code { height:44px; padding:0 12px; font:inherit; font-size:20px; letter-spacing:.3em; font-variant-numeric:tabular-nums; width:10em; background:var(--card); color:var(--ink);
+          border:1px solid var(--hair-strong); border-radius:8px; -webkit-text-security:disc; text-security:disc; }
+  .code::placeholder { letter-spacing:0; font-size:15px; }
   .code.peek { -webkit-text-security:none; text-security:none; }
-  .echo { margin:4px 0 0; font-size:.9rem; font-weight:700; color:var(--roof-dark); min-height:1.2em; }
-  button { padding:10px 16px; font-size:1rem; border:0; border-radius:8px; background:var(--roof); color:#fff; font-weight:700; cursor:pointer; }
-  button.sub { background:#e8e1d2; color:var(--ink); }
-  button:disabled { opacity:.45; cursor:default; }
-  #go { width:100%; margin-top:20px; padding:14px; }
-  #msg { margin-top:16px; padding:14px 16px; border-radius:10px; font-weight:700; display:none; }
-  .ok { background:#e3f3e8; color:var(--ok); }
-  .bad { background:#fbe4e2; color:var(--bad); }
-  .note { margin-top:20px; font-size:.9rem; color:var(--muted); }
+  .echo { margin:4px 0 0; font-size:13px; color:var(--roof-ink); min-height:20px; font-variant-numeric:tabular-nums; }
+  button { height:44px; padding:0 16px; font:inherit; font-size:14px; font-weight:500; border:1px solid transparent; border-radius:8px; background:var(--roof); color:#fff; cursor:pointer;
+           transition:background-color .15s var(--ease), transform .12s var(--ease); }
+  button:hover { background:var(--roof-ink); }
+  button:active { transform:scale(.98); }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--roof); outline-offset:2px; }
+  button.sub { background:var(--card); color:var(--ink); border-color:var(--hair-strong); }
+  button.sub:hover { background:var(--raised); }
+  button:disabled { opacity:.45; cursor:default; transform:none; }
+  #go { width:100%; margin-top:24px; height:48px; font-size:16px; }
+  #msg { margin-top:16px; padding:12px 16px; border-radius:8px; font-size:14px; font-weight:500; display:none; }
+  .ok { background:#e9f2ec; color:var(--roof-ink); }
+  .bad { background:#fbeeec; color:var(--bad); }
+  .note { margin-top:24px; font-size:13px; color:var(--muted); }
 </style>
 </head>
 <body>
-<header>
-  <h1>입장 코드 바꾸기</h1>
-  <p>교무운영부 관리자용 · 교직원이 제일곳간에 들어올 때 쓰는 6자리 번호</p>
-</header>
+<header><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간</header>
 <main>
+  <h1>입장 코드 바꾸기</h1>
+  <p class="lead">교무운영부 관리자용 · 교직원이 제일곳간에 들어올 때 쓰는 6자리 번호</p>
   <div class="card">
     <label for="adm">관리자 코드 (교무운영부만 아는 번호)</label>
     <div class="row"><input id="adm" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
-      <button class="sub peekBtn" type="button" data-for="adm">숫자 보기</button></div>
+      <button class="sub peekBtn" type="button" data-for="adm">보기</button></div>
     <p class="echo" id="adm-echo"></p>
 
     <label for="cur">지금 쓰는 교직원 입장 코드</label>
     <div class="row"><input id="cur" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
-      <button class="sub peekBtn" type="button" data-for="cur">숫자 보기</button></div>
+      <button class="sub peekBtn" type="button" data-for="cur">보기</button></div>
     <p class="echo" id="cur-echo"></p>
 
     <label for="new1">새 입장 코드</label>
     <div class="row"><input id="new1" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
-      <button class="sub peekBtn" type="button" data-for="new1">숫자 보기</button></div>
+      <button class="sub peekBtn" type="button" data-for="new1">보기</button></div>
     <p class="echo" id="new1-echo"></p>
 
     <label for="new2">새 입장 코드 한 번 더</label>
     <div class="row"><input id="new2" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
-      <button class="sub peekBtn" type="button" data-for="new2">숫자 보기</button></div>
+      <button class="sub peekBtn" type="button" data-for="new2">보기</button></div>
     <p class="echo" id="new2-echo"></p>
 
     <button id="go">입장 코드 바꾸기</button>
@@ -94,7 +104,7 @@
     b.onclick = function () {
       var id = b.getAttribute('data-for');
       $(id).classList.toggle('peek');
-      b.textContent = $(id).classList.contains('peek') ? '숫자 숨기기' : '숫자 보기';
+      b.textContent = $(id).classList.contains('peek') ? '숨기기' : '보기';
       echo(id);
     };
   });
