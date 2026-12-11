@@ -269,6 +269,14 @@
   .send-box .note { margin:4px 0 0; }
   .send-box button { height:48px; padding:0 24px; font-size:17px; }
   .box-help { margin:0 0 16px; }
+  .pick { display:flex; align-items:center; justify-content:center; width:32px; height:40px; margin:0 -4px 0 -8px; flex:none; cursor:pointer; }
+  .pick input, .pick-all input { width:20px; height:20px; margin:0; accent-color:var(--roof); cursor:pointer; }
+  .pick-all { display:flex; align-items:center; gap:10px; padding:10px 16px; color:var(--ink-2); font-size:15px; border-bottom:1px solid var(--hair); cursor:pointer; }
+  .pickbar { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:8px; width:min(640px, calc(100% - 32px)); padding:12px 12px 12px 20px; background:var(--card); border:1px solid var(--hair-strong); border-radius:14px; box-shadow:0 8px 24px rgba(31,30,28,.12); font-variant-numeric:tabular-nums; }
+  .pickbar #pick-n { font-weight:600; }
+  .pickbar button { height:44px; padding:0 16px; font-size:16px; }
+  body.picking { padding-bottom:96px; }
+  @media (max-width:600px) { .pickbar { flex-wrap:wrap; } .pickbar #pick-n { flex:1 1 100%; } .pickbar button { flex:1; } }
   .box-file { flex-wrap:wrap; }
   .box-file .nm small { display:block; }
   .box-file .nm small.why { color:var(--bad); }
@@ -401,6 +409,7 @@
 </section>
 
 <div id="prog" class="hidden"><span id="prog-text"></span><div class="bar"><i id="prog-bar"></i></div></div>
+<div id="pickbar" class="pickbar hidden" role="region" aria-label="선택한 파일"><span id="pick-n" class="grow"></span><button type="button" class="sub" id="pick-clear">선택 해제</button><button type="button" class="danger" id="pick-del">선택한 파일 지우기</button></div>
 <div id="toast" class="hidden"></div>
 <div id="modal" class="hidden"></div>
 <input id="picker" type="file" multiple class="hidden">
@@ -643,7 +652,7 @@
     S.tab = t;
     Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     show('view-lib', t === 'lib'); show('view-sub', t === 'sub'); show('view-dir', t === 'dir'); show('view-box', t === 'box'); show('admin-bar', S.admin && t === 'lib');
-    S.subSig = ''; render(); window.scrollTo(0, 0);
+    S.pick = {}; S.subSig = ''; render(); window.scrollTo(0, 0);
   }
   Array.prototype.forEach.call(document.querySelectorAll('nav.tabs button'), function (b) { b.onclick = function () { setTab(b.getAttribute('data-tab')); }; });
   $('due-note').onclick = function () { setTab('sub'); };
@@ -698,11 +707,11 @@
       var anyNew = list.some(function (x) { return isNew(x.at); });
       var open = q || S.open[f.id];
       var rows = list.map(function (x) {
-        if (x.drive) return '<div class="file"><div class="ic drive">' + ico('cloud') + '</div><div class="nm"><b>' + h(x.name) + '</b><small>구글 드라이브 · ' + day(x.at) +
+        if (x.drive) return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic drive">' + ico('cloud') + '</div><div class="nm"><b>' + h(x.name) + '</b><small>구글 드라이브 · ' + day(x.at) +
           (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') + '</small></div>' +
           '<button type="button" class="sub" data-open="' + x.id + '">' + ico('link') + '열기</button>' +
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
-        return '<div class="file"><div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
+        return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
           size(x.size) + ' · ' + day(x.at) + (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') +
           (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + '</small></div>' +
           '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>' +
@@ -712,12 +721,13 @@
         '<button type="button" class="sub" data-updrive="' + f.id + '">' + ico('cloud') + '드라이브 링크</button>' +
         '<button type="button" class="sub" data-ren="' + f.id + '">이름 바꾸기</button>' + (list.length ? '' : '<button type="button" class="sub" data-delfolder="' + f.id + '">폴더 지우기</button>') + '</div>' : '';
       return '<details class="folder' + (list.length ? '' : ' is-empty') + '" data-f="' + f.id + '"' + (open ? ' open' : '') + '><summary>' + ico('chev', 'chev') + ico('folder', 'fo-closed') + ico('folderOpen', 'fo-open') + '<span class="grow">' + h(f.name) + '</span>' + (anyNew ? '<span class="new">새 자료</span>' : '') +
-        '<span class="cnt">' + (list.length ? list.length + '개' : '비어 있음') + '</span></summary>' + tools + '<div class="flist">' + (rows || '<div class="empty">아직 파일이 없습니다.</div>') + '</div></details>';
+        '<span class="cnt">' + (list.length ? list.length + '개' : '비어 있음') + '</span></summary>' + tools + '<div class="flist">' + pkAll('lib', list) + (rows || '<div class="empty">아직 파일이 없습니다.</div>') + '</div></details>';
     }).join('');
     var emptyMsg = S.admin ? '<p class="note">폴더를 만드는 중입니다...</p>' :
       '<div class="folder" style="padding:20px"><b>아직 올라온 자료가 없습니다.</b>' +
       '<p class="note" style="margin:4px 0 16px">교무운영부 관리자가 먼저 관리자 코드로 들어가 폴더와 자료를 올리면 여기에 나타납니다.</p>' +
       '<button type="button" id="empty-admin">관리자 코드로 들어가기</button></div>';
+    pickBar();
     $('lib').innerHTML = html || (q ? '<p class="note">"' + h(q) + '"(이)가 들어간 파일이 없습니다.</p>' : emptyMsg);
     if ($('empty-admin')) $('empty-admin').onclick = function () { $('menu-admin').click(); };
   }
@@ -1653,13 +1663,61 @@
     })(0);
   }
 
+  // ---- 관리자: 여러 파일 골라 한꺼번에 지우기 (자료실 lib:id, 제출함 box:id) ----
+  S.pick = {};
+  function pk(key) { return S.admin ? '<label class="pick" title="선택"><input type="checkbox" data-pick="' + key + '"' + (S.pick[key] ? ' checked' : '') + ' aria-label="선택"></label>' : ''; }
+  function pkAll(kind, list) {
+    if (!S.admin || !list.length) return '';
+    var all = list.every(function (x) { return S.pick[kind + ':' + x.id]; });
+    return '<label class="pick-all"><input type="checkbox" data-pickall' + (all ? ' checked' : '') + '>모두 선택 (' + list.length + '개)</label>';
+  }
+  function pickItem(k) { var p = k.split(':'); return p[0] === 'lib' ? S.files[p[1]] : (S.inbox || {})[p[1]]; }
+  function pickKeys() { return Object.keys(S.pick).filter(function (k) { return S.pick[k] && pickItem(k); }); }
+  function pickBar() {
+    var keys = S.admin ? pickKeys() : [], total = 0;
+    keys.forEach(function (k) { total += pickItem(k).size || 0; });
+    $('pick-n').textContent = keys.length + '개 선택 · ' + size(total);
+    show('pickbar', keys.length > 0); document.body.classList.toggle('picking', keys.length > 0);
+  }
+  document.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.hasAttribute('data-pick')) { S.pick[t.getAttribute('data-pick')] = t.checked; }
+    else if (t.hasAttribute('data-pickall')) {
+      Array.prototype.forEach.call(t.closest('.flist, .inbox').querySelectorAll('[data-pick]'), function (c) { c.checked = t.checked; S.pick[c.getAttribute('data-pick')] = t.checked; });
+    } else return;
+    var box = t.closest('.flist, .inbox');
+    if (box) { var a = box.querySelector('[data-pickall]'), cs = box.querySelectorAll('[data-pick]'); if (a) a.checked = cs.length > 0 && Array.prototype.every.call(cs, function (c) { return c.checked; }); }
+    pickBar();
+  });
+  $('pick-clear').onclick = function () { S.pick = {}; Array.prototype.forEach.call(document.querySelectorAll('[data-pick],[data-pickall]'), function (c) { c.checked = false; }); pickBar(); };
+  $('pick-del').onclick = function () {
+    if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
+    var keys = pickKeys(); if (!keys.length) return;
+    var total = 0; keys.forEach(function (k) { total += pickItem(k).size || 0; });
+    confirmBox('선택한 파일 지우기', keys.length + '개 파일(' + size(total) + ')을 지웁니다. 되돌릴 수 없습니다.', keys.length + '개 지우기').then(function (yes) {
+      if (!yes) return;
+      busy = true; var i = 0, step = 40;
+      (function next() {
+        if (i >= keys.length) { busy = false; prog(null); S.pick = {}; render(); pickBar(); toast(keys.length + '개를 지웠습니다.'); return; }
+        var up = {};
+        keys.slice(i, i + step).forEach(function (k) {
+          var p = k.split(':');
+          if (p[0] === 'lib') { up['library/files/' + p[1]] = null; up['chunks/' + p[1]] = null; }
+          else { up['inbox/' + p[1]] = null; up['inchunks/' + p[1]] = null; }
+        });
+        prog('지우는 중... ' + Math.min(i + step, keys.length) + '/' + keys.length, i / keys.length);
+        db.ref().update(up).then(function () { i += step; next(); }, function (e) { busy = false; prog(null); render(); pickBar(); toast('지우지 못했습니다: ' + fail(e)); });
+      })();
+    });
+  };
+
   // ---- 관리자: 제출함 (자료실과 같은 폴더, 1차 분류 결과) ----
   S.boxOpen = {};
   function boxRow(x, wait) {
     var cands = String(x.cands || '').split(',').filter(Boolean);
     var sel = '<select data-boxpick="' + x.id + '" aria-label="넣을 폴더"><option value="">폴더 고르기</option>' + folderList().map(function (f) {
       return '<option value="' + f.id + '"' + (f.id === x.folder ? ' selected' : '') + '>' + h(f.name) + (cands.indexOf(f.id) >= 0 ? ' (추천)' : '') + '</option>'; }).join('') + '</select>';
-    return '<div class="file box-file"><div class="ic">' + icon(x.name) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' + h(x.who || '') + ' · ' + day(x.at) + ' · ' + size(x.size) +
+    return '<div class="file box-file">' + pk('box:' + x.id) + '<div class="ic">' + icon(x.name) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' + h(x.who || '') + ' · ' + day(x.at) + ' · ' + size(x.size) +
       (x.status === 'auto' ? ' · <span class="tag-auto">자동 분류</span>' : '') + (isNew(x.at) ? ' · <span class="tag-new">새 제출</span>' : '') + '</small>' +
       (wait ? '<small class="why">' + h(x.reason || '') + '</small>' : '') + '</div>' +
       '<div class="box-act">' + sel + (wait ? '<button type="button" data-boxok="' + x.id + '">' + ico('check') + '넣기</button>' : '') +
@@ -1672,13 +1730,13 @@
     if (!S.admin || S.tab !== 'box') return;
     var act = document.activeElement; if (act && $('box').contains(act) && act.tagName === 'SELECT') return;
     var html = '<p class="note box-help">교직원이 제출하기로 낸 파일입니다. 자료실에는 보이지 않고 관리자만 봅니다. 파일 내용을 읽어 자료실과 같은 폴더로 1차 분류했고, 애매한 것은 "확인 필요"에 모았습니다. 폴더를 바꾸면 바로 옮겨집니다.</p>';
-    if (wait.length) html += '<div class="inbox"><div class="inbox-hd">' + ico('inbox') + '<b>확인 필요 ' + wait.length + '건</b></div>' + wait.map(function (x) { return boxRow(x, true); }).join('') + '</div>';
+    if (wait.length) html += '<div class="inbox"><div class="inbox-hd">' + ico('inbox') + '<b>확인 필요 ' + wait.length + '건</b></div>' + pkAll('box', wait) + wait.map(function (x) { return boxRow(x, true); }).join('') + '</div>';
     html += folderList().map(function (f) {
       var list = all.filter(function (x) { return x.status !== 'wait' && x.folder === f.id; });
       var anyNew = list.some(function (x) { return isNew(x.at); });
       return '<details class="folder' + (list.length ? '' : ' is-empty') + '" data-bf="' + f.id + '"' + (S.boxOpen[f.id] ? ' open' : '') + '><summary>' + ico('chev', 'chev') + ico('folder', 'fo-closed') + ico('folderOpen', 'fo-open') +
         '<span class="grow">' + h(f.name) + '</span>' + (anyNew ? '<span class="new">새 제출</span>' : '') + '<span class="cnt">' + (list.length ? list.length + '개' : '비어 있음') + '</span></summary>' +
-        '<div class="flist">' + (list.map(function (x) { return boxRow(x, false); }).join('') || '<div class="empty">아직 들어온 파일이 없습니다.</div>') + '</div></details>';
+        '<div class="flist">' + pkAll('box', list) + (list.map(function (x) { return boxRow(x, false); }).join('') || '<div class="empty">아직 들어온 파일이 없습니다.</div>') + '</div></details>';
     }).join('');
     $('box').innerHTML = html;
   }
