@@ -240,6 +240,29 @@
   .dir-btns button { width:40px; padding:0; }
   .dir-btns .dir-del:hover { color:var(--bad); }
   .dir-add { display:flex; gap:8px; margin-top:16px; }
+  .dir-main { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .dir-kw { min-height:36px; padding:4px 12px; font-size:15px; color:var(--ink-2); border-color:transparent; background:transparent; }
+  .dir-kw::placeholder { color:var(--muted); }
+  .dir-kw:hover { border-color:var(--hair-strong); }
+  .dir-kw:focus { border-color:var(--roof); background:var(--card); color:var(--ink); }
+  .dir-kw.saved { background:var(--roof-soft); }
+  /* 교직원 자료 보내기·승인 대기 */
+  h2.sec #send-lib { height:40px; padding:0 14px; font-size:15px; color:var(--ink); }
+  .file .tag-from { color:var(--ink-2); }
+  .inbox-mine { display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+  .inbox { background:var(--card); border:1px solid var(--hair-strong); border-radius:12px; margin-bottom:16px; overflow:hidden; }
+  .inbox-hd { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:14px 16px; background:var(--raised); border-bottom:1px solid var(--hair); }
+  .inbox-hd b { font-weight:600; }
+  .inbox-hd .note { flex-basis:100%; font-size:15px; }
+  .inbox-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 16px; border-top:1px solid var(--hair); }
+  .inbox-row:first-of-type { border-top:0; }
+  .inbox-row .nm { flex:1 1 240px; min-width:0; }
+  .inbox-row .nm b { display:block; font-weight:500; overflow-wrap:anywhere; }
+  .inbox-row .nm small { display:block; color:var(--muted); font-size:15px; }
+  .inbox-row .nm small.why { color:var(--bad); }
+  .inbox-act { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .inbox-act select { width:auto; min-width:150px; min-height:40px; height:40px; padding:4px 8px; font-size:15px; }
+  .inbox-act button { height:40px; padding:0 12px; font-size:15px; }
   .dir-add button { flex:none; height:44px; }
   /* 휴대폰: 글자는 크게 두고, 여백과 단추 옆 여유만 줄여 한 줄에 더 들어가게 */
   @media (max-width: 520px) {
@@ -353,7 +376,8 @@
       <div class="links" id="links"></div>
     </div>
 
-    <h2 class="sec">자료실</h2>
+    <h2 class="sec"><span class="grow">자료실</span><button type="button" id="send-lib" class="sub">자료 보내기</button></h2>
+    <div id="inbox-box"></div>
     <div id="lib"></div>
     </div>
   </main>
@@ -522,7 +546,7 @@
 
   auth.onAuthStateChanged(function (u) {
     unlistenAll();
-    S.folders = {}; S.files = {}; S.links = {}; S.settings = {}; S.groups = {}; S.items = {}; S.done = {}; S.pw = {}; S.loaded = 0; S.subSig = '';
+    S.inbox = {}; S.folders = {}; S.files = {}; S.links = {}; S.settings = {}; S.groups = {}; S.items = {}; S.done = {}; S.pw = {}; S.loaded = 0; S.subSig = '';
     if (!u) { S.admin = false; show('app', false); show('namepick', false); show('gate', true); setGateMode(false); return; }
     S.admin = u.email === ADMIN;
     show('gate', false);
@@ -535,6 +559,7 @@
     listen('links', function (v) { S.links = v; ready(); });
     listen('settings', function (v) { S.settings = v; ready(); });
     listen('groups', function (v) { S.groups = v; ready(); });
+    var ib = db.ref('inbox'); ib.on('value', function (s) { S.inbox = s.val() || {}; if (S.loaded >= need) render(); }, function () { S.inbox = {}; }); refs.push(ib);
   });
 
   function afterLoad() {
@@ -638,6 +663,7 @@
     // 사용량
     if (S.admin) {
       var used = 0; Object.keys(S.files).forEach(function (k) { used += (S.files[k].stored || S.files[k].size || 0) * 4 / 3; });
+      inboxList().forEach(function (x) { used += (x.size || 0) * 4 / 3; });
       var full = used / QUOTA >= 0.8;
       $('usage').textContent = '저장 공간 약 ' + size(used) + ' / 1GB 사용 (무료 한도)' + (full ? ' · 거의 찼습니다. 큰 파일은 드라이브 링크로 올리세요' : '');
       $('usage').classList.toggle('full', full); $('usage-bar').parentNode.classList.toggle('full', full);
@@ -645,7 +671,8 @@
     }
 
     // 자료실
-    var q = S.q, files = sorted(S.files, function (a, b) { return (b.at || 0) - (a.at || 0); });
+    renderInbox();
+    var q = S.q, files = sorted(allFiles(), function (a, b) { return (b.at || 0) - (a.at || 0); });
     var folders = sorted(S.folders, function (a, b) { return (a.order || 0) - (b.order || 0); });
     var html = folders.map(function (f) {
       var list = files.filter(function (x) { return x.folder === f.id && (!q || x.name.indexOf(q) >= 0); });
@@ -659,7 +686,8 @@
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
         return '<div class="file"><div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
           size(x.size) + ' · ' + day(x.at) + (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') +
-          (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + '</small></div>' +
+          (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + ((x.src === 'pub' || x.from) ? ' · <span class="tag-from">' + h(x.who || x.from) + ' 보냄</span>' : '') + '</small></div>' +
+          (S.admin && x.src === 'pub' ? '<button type="button" class="sub" data-inmove="' + x.id + '">옮기기</button>' : '') +
           '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>' +
           (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
       }).join('');
@@ -682,9 +710,10 @@
 
   // 단추 눌림 한곳에서 처리
   document.addEventListener('click', function (ev) {
-    var t = ev.target.closest && ev.target.closest('[data-get],[data-open],[data-delfile],[data-up],[data-uplock],[data-updrive],[data-ren],[data-delfolder],[data-dellink]');
+    var t = ev.target.closest && ev.target.closest('[data-get],[data-inmove],[data-open],[data-delfile],[data-up],[data-uplock],[data-updrive],[data-ren],[data-delfolder],[data-dellink]');
     if (!t) return;
     if (t.hasAttribute('data-open')) { var df = S.files[t.getAttribute('data-open')]; if (df && /^https:\/\//.test(df.drive)) window.open(df.drive, '_blank', 'noopener'); return; }
+    if (t.hasAttribute('data-inmove')) return moveIn(t.getAttribute('data-inmove'));
     if (t.hasAttribute('data-updrive')) return addDrive(t.getAttribute('data-updrive'));
     if (t.hasAttribute('data-dellink')) { ev.preventDefault(); return delLink(t.getAttribute('data-dellink')); }
     if (t.hasAttribute('data-get')) return download(t.getAttribute('data-get'));
@@ -706,7 +735,8 @@
     }).then(function (v) { if (!v) return null; S.pw[gid] = v.pw; return v.pw; });
   }
   function download(id) {
-    var f = S.files[id]; if (!f || busy) return;
+    var f = allFiles()[id]; if (!f || busy) return;
+    var cbase = f.src === 'pub' ? 'pubchunks/' : 'chunks/';
     var pwP = f.locked ? askGroupPw(f.group) : Promise.resolve('');
     pwP.then(function (pw) {
       if (f.locked && !pw) return;
@@ -715,7 +745,7 @@
       function next() {
         if (i >= f.chunks) return Promise.resolve();
         prog('"' + f.name + '" 받는 중... ' + (i + 1) + '/' + f.chunks, i / f.chunks);
-        return db.ref('chunks/' + id + '/' + i).once('value').then(function (s) {
+        return db.ref(cbase + id + '/' + i).once('value').then(function (s) {
           if (!s.exists()) throw new Error('파일 조각이 없습니다(' + i + '). 관리자에게 다시 올려 달라고 해 주세요.');
           parts.push(fromB64(s.val())); i++; return next();
         });
@@ -824,10 +854,11 @@
 
   // ---------- 관리 ----------
   function delFile(id) {
-    var f = S.files[id]; if (!f) return;
+    var f = allFiles()[id]; if (!f) return;
     confirmBox('파일 지우기', '"' + f.name + '"을(를) 지울까요? 되돌릴 수 없습니다.', '지우기').then(function (yes) {
       if (!yes) return;
-      db.ref('library/files/' + id).remove().then(function () { return db.ref('chunks/' + id).remove(); })
+      (f.src === 'pub' ? db.ref('inbox/' + id).remove().then(function () { return db.ref('pubchunks/' + id).remove(); })
+        : db.ref('library/files/' + id).remove().then(function () { return db.ref('chunks/' + id).remove(); }))
         .then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
     });
   }
@@ -858,7 +889,7 @@
   }
   // ---------- 폴더 관리 탭 (관리자) ----------
   function folderList() { return sorted(S.folders, function (a, b) { return (a.order || 0) - (b.order || 0); }); }
-  function fileCount(fid) { return Object.keys(S.files).filter(function (k) { return S.files[k].folder === fid; }).length; }
+  function fileCount(fid) { var a = allFiles(); return Object.keys(a).filter(function (k) { return a[k].folder === fid; }).length; }
   function renderDir() {
     if (!S.admin || S.tab !== 'dir') return;
     var box = $('dir'), act = document.activeElement;
@@ -871,7 +902,8 @@
       var c = fileCount(f.id);
       return '<div class="dir-row" data-id="' + f.id + '">' +
         '<span class="dir-no">' + (i + 1) + '</span>' +
-        '<input class="dir-name" data-fname="' + f.id + '" value="' + h(f.name) + '" maxlength="40" aria-label="폴더 이름">' +
+        '<div class="dir-main"><input class="dir-name" data-fname="' + f.id + '" value="' + h(f.name) + '" maxlength="40" aria-label="폴더 이름">' +
+        '<input class="dir-kw" data-fkw="' + f.id + '" value="' + h(f.kw != null ? f.kw : (KW[f.name] || '')) + '" placeholder="자동 분류 낱말 (쉼표로 나눔)" aria-label="' + h(f.name) + ' 자동 분류 낱말"></div>' +
         '<span class="dir-cnt" data-cnt="' + f.id + '">' + c + '개</span>' +
         '<span class="dir-btns">' +
         '<button type="button" class="ghost" data-move="' + f.id + '" data-dir="-1" title="위로" aria-label="위로"' + (i === 0 ? ' disabled' : '') + '><svg class="i" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></svg></button>' +
@@ -891,9 +923,16 @@
     };
     if (now) go(); else renTimer[id] = setTimeout(go, 600);
   }
-  $('dir').addEventListener('input', function (ev) { if (ev.target.matches('.dir-name')) saveName(ev.target, false); });
-  $('dir').addEventListener('focusout', function (ev) { if (ev.target.matches('.dir-name')) { saveName(ev.target, true); setTimeout(renderDir, 0); } });
-  $('dir').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('.dir-name')) ev.target.blur(); });
+  $('dir').addEventListener('input', function (ev) { if (ev.target.matches('.dir-name')) saveName(ev.target, false); if (ev.target.matches('.dir-kw')) saveKw(ev.target, false); });
+  $('dir').addEventListener('focusout', function (ev) { if (ev.target.matches('.dir-name')) { saveName(ev.target, true); setTimeout(renderDir, 0); } if (ev.target.matches('.dir-kw')) saveKw(ev.target, true); });
+  var kwTimer = {};
+  function saveKw(inp, now) {
+    var id = inp.getAttribute('data-fkw'), v = inp.value.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean).join(', ');
+    clearTimeout(kwTimer[id]);
+    var go = function () { db.ref('library/folders/' + id + '/kw').set(v).then(function () { inp.classList.add('saved'); setTimeout(function () { inp.classList.remove('saved'); }, 900); }, function (e) { toast('저장하지 못했습니다: ' + fail(e)); }); };
+    if (now) go(); else kwTimer[id] = setTimeout(go, 800);
+  }
+  $('dir').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.matches('.dir-name, .dir-kw')) ev.target.blur(); });
   $('dir').addEventListener('click', function (ev) {
     var t = ev.target.closest('button'); if (!t || t.disabled) return;
     if (t.hasAttribute('data-dirdel')) return delFolder(t.getAttribute('data-dirdel'));
@@ -1437,6 +1476,234 @@
         db.ref('settings/rooms').set(v.r.trim()).then(function () { toast(roomList().length + '개 반을 저장했습니다.'); });
       });
   };
+
+  /* ================= 교직원 자료 보내기 + 자동 분류 =================
+     교직원이 보낸 파일을 이 기기에서 열어 글자를 읽고, 폴더 이름과 분류 낱말에 맞춰 점수를 매긴다.
+     점수가 뚜렷하면 바로 그 폴더에 넣고(inbox status auto, pubchunks),
+     애매하거나 개인정보 낱말이 보이면 관리자 승인 대기로 보낸다(status wait, inchunks: 관리자만 읽음). */
+  var KW = {
+    '제규정': '규정,규칙,학칙,지침,내규,세칙,개정안,조례,운영규정',
+    '학적': '학적,전입,전출,전학,편입,휴학,자퇴,제적,복학,재입학,학업중단,위탁,학적변동',
+    '출결': '출결,출석,결석,지각,조퇴,결과,체험학습,교외체험,인정결석,출석인정,공결',
+    '생기부': '생활기록부,학생부,생기부,세특,세부능력,행동특성,창의적체험,창체,기재요령,진로활동,누가기록,정정대장',
+    '장학': '장학,장학금,장학생,학비,수혜,추천서',
+    '신학기 준비': '신학기,새학기,학년초,시업식,입학식,반편성,교과서,학년도준비',
+    '인사': '인사,전보,발령,승진,기간제,채용,계약제,강사,정원,인사내신,초빙',
+    '표창': '표창,포상,시상,공적,상장,유공,공적조서',
+    '복무': '복무,연가,병가,출장,휴가,근무상황,외출,당직,근무시간,특별휴가',
+    '겸직': '겸직,외부강의,겸업,영리업무,겸직허가',
+    '교권': '교권,교육활동침해,침해,교권보호,보호위원회,교원치유',
+    '교원조직': '교원조직,조직표,부서,담임배정,교과배정,시수,교원배치',
+    '위원회': '위원회,위원,심의,협의회,위원명단,위촉',
+    '성과금': '성과금,성과상여금,성과급,성과평가,등급',
+    '다면평가': '다면평가,근무성적,평정,교원능력개발평가,동료평가,다면',
+    '졸업앨범': '졸업앨범,앨범,졸업사진,앨범촬영',
+    '부장회의': '부장회의,기획회의,부장협의',
+    '교직원회의': '교직원회의,전체회의,직원회의,전달사항,협의록',
+    '정보공시': '정보공시,공시,학교알리미,알리미',
+    '2인 담임제': '2인담임,복수담임,부담임,공동담임',
+    '업무분장안': '업무분장,분장,사무분장,업무배정'
+  };
+  function nz(s) { return String(s || '').replace(/\s+/g, '').toLowerCase(); }
+  function folderWords(f) {
+    var base = f.kw != null ? f.kw : (KW[f.name] || '');
+    var w = String(base).split(',').map(nz).filter(function (x) { return x.length > 1; });
+    var nm = nz(f.name); if (nm.length > 1 && w.indexOf(nm) < 0) w.push(nm);
+    return w;
+  }
+  function countIn(hay, w) { var n = 0, i = 0; while ((i = hay.indexOf(w, i)) >= 0 && n < 5) { n++; i += w.length; } return n; }
+  // 점수: 파일 이름에 있으면 5점, 본문에 있으면 나온 횟수만큼(최대 3점)
+  function classify(name, text) {
+    var nn = nz(name.replace(/\.[^.]+$/, '')), tt = nz(text).slice(0, 200000);
+    var res = folderList().map(function (f) {
+      var s = 0, hits = [];
+      folderWords(f).forEach(function (w) {
+        var a = nn.indexOf(w) >= 0 ? 5 : 0, b = Math.min(3, countIn(tt, w));
+        if (a + b) { s += a + b; hits.push(w); }
+      });
+      return { id: f.id, name: f.name, score: s, hits: hits };
+    }).sort(function (a, b) { return b.score - a.score; });
+    var top = res[0], second = res[1] || { score: 0 };
+    var watch = (watchHit(name) || watchHit(text.slice(0, 200000)));
+    var r = { top: res.slice(0, 3).filter(function (x) { return x.score > 0; }), folder: top && top.score ? top.id : '', score: top ? top.score : 0 };
+    if (watch) { r.status = 'wait'; r.reason = '개인정보 낱말("' + watch + '")이 보여 관리자 확인이 필요합니다'; }
+    else if (!top || top.score < 5) { r.status = 'wait'; r.reason = top && top.score ? '단서가 적어 확실하지 않습니다' : '맞는 폴더를 찾지 못했습니다'; }
+    else if (second.score && top.score < second.score * 2) { r.status = 'wait'; r.reason = '"' + top.name + '"과 "' + second.name + '" 사이에서 애매합니다'; }
+    else { r.status = 'auto'; r.reason = '"' + top.hits.slice(0, 3).join(', ') + '" 낱말로 분류'; }
+    return r;
+  }
+
+  // ---- 파일 속 글자 읽기 (서버로 보내지 않고 이 기기에서만) ----
+  function u16(b, o) { return b[o] | (b[o + 1] << 8); }
+  function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
+  function inflateRaw(bytes) {
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('no-inflate'));
+    var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter(); w.write(bytes); w.close();
+    return new Response(ds.readable).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+  }
+  // zip(hwpx·docx·xlsx·pptx) 안에서 이름이 맞는 xml만 꺼내 읽는다
+  function zipTexts(b, want) {
+    var e = -1; for (var i = b.length - 22; i >= Math.max(0, b.length - 65600); i--) if (u32(b, i) === 0x06054b50) { e = i; break; }
+    if (e < 0) return Promise.resolve('');
+    var cnt = u16(b, e + 10), p = u32(b, e + 16), jobs = [], dec = new TextDecoder('utf-8');
+    for (var k = 0; k < cnt && p + 46 <= b.length; k++) {
+      if (u32(b, p) !== 0x02014b50) break;
+      var method = u16(b, p + 10), csize = u32(b, p + 20), nlen = u16(b, p + 28), xlen = u16(b, p + 30), clen = u16(b, p + 32), lho = u32(b, p + 42);
+      var nm = dec.decode(b.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + xlen + clen;
+      if (!want.test(nm) || jobs.length > 40) continue;
+      var ds = lho + 30 + u16(b, lho + 26) + u16(b, lho + 28), data = b.subarray(ds, ds + csize);
+      jobs.push(method === 0 ? Promise.resolve(data) : method === 8 ? inflateRaw(data).catch(function () { return new Uint8Array(0); }) : Promise.resolve(new Uint8Array(0)));
+    }
+    return Promise.all(jobs).then(function (parts) {
+      return parts.map(function (x) { return dec.decode(x).replace(/<[^>]+>/g, ' '); }).join(' ').replace(/&[a-z#0-9]+;/gi, ' ');
+    });
+  }
+  // 옛 한글(.hwp)은 미리보기 글자(PrvText)가 압축 없이 들어 있어 UTF-16 글자 덩어리를 건져 낸다
+  function hwpText(b) {
+    var out = [];
+    [0, 1].forEach(function (off) {
+      var run = '';
+      for (var i = off; i + 1 < b.length && out.length < 4000; i += 2) {
+        var c = b[i] | (b[i + 1] << 8);
+        if ((c >= 0xac00 && c <= 0xd7a3) || (c >= 0x30 && c <= 0x39) || c === 0x20 || (c >= 0x41 && c <= 0x7a)) run += String.fromCharCode(c);
+        else { if (run.replace(/[^가-힣]/g, '').length >= 2) out.push(run); run = ''; }
+      }
+    });
+    return out.join(' ');
+  }
+  var pdfLib = null;
+  function pdfText(buf) {
+    if (!pdfLib) pdfLib = import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.min.mjs').then(function (m) {
+      m.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.4.168/build/pdf.worker.min.mjs'; return m;
+    });
+    return pdfLib.then(function (m) { return m.getDocument({ data: buf }).promise; }).then(function (doc) {
+      var n = Math.min(doc.numPages, 6), out = [], i = 1;
+      function next() { if (i > n) return out.join(' '); return doc.getPage(i++).then(function (pg) { return pg.getTextContent(); }).then(function (tc) { out.push(tc.items.map(function (x) { return x.str; }).join(' ')); return next(); }); }
+      return next();
+    });
+  }
+  function readText(file, bytes) {
+    var ext = (file.name.split('.').pop() || '').toLowerCase();
+    var p;
+    if (ext === 'hwpx') p = zipTexts(bytes, /^Contents\/section\d+\.xml$|Preview\/PrvText\.txt$/i);
+    else if (ext === 'docx') p = zipTexts(bytes, /^word\/document\.xml$/);
+    else if (ext === 'xlsx') p = zipTexts(bytes, /^xl\/sharedStrings\.xml$|^xl\/workbook\.xml$/);
+    else if (ext === 'pptx') p = zipTexts(bytes, /^ppt\/slides\/slide\d+\.xml$/);
+    else if (ext === 'hwp') p = Promise.resolve(hwpText(bytes));
+    else if (ext === 'pdf') p = pdfText(bytes.slice());
+    else if (/^(txt|csv)$/.test(ext)) p = Promise.resolve(new TextDecoder(/[�]/.test(new TextDecoder('utf-8').decode(bytes.subarray(0, 4000))) ? 'euc-kr' : 'utf-8').decode(bytes));
+    else p = Promise.resolve('');
+    return p.catch(function () { return ''; }).then(function (t) { return String(t || '').slice(0, 300000); });
+  }
+
+  // ---- 보낸 자료를 자료실에 합쳐 보이기 ----
+  function inboxList(st) { return sorted(S.inbox || {}, function (a, b) { return (b.at || 0) - (a.at || 0); }).filter(function (x) { return !st || x.status === st; }); }
+  function allFiles() {
+    var o = {}; Object.keys(S.files).forEach(function (k) { o[k] = S.files[k]; });
+    inboxList('auto').forEach(function (x) { x.src = 'pub'; o[x.id] = x; });
+    return o;
+  }
+
+  // ---- 교직원: 자료 보내기 ----
+  $('send-lib').onclick = function () {
+    if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
+    if (!folderList().length) return toast('아직 자료실 폴더가 없습니다.');
+    modal({ title: '자료실에 자료 보내기', text: '파일을 고르면 이 기기에서 내용을 읽어 맞는 폴더에 넣습니다.\n어느 폴더인지 애매하거나 개인정보가 보이는 파일은 교무운영부가 확인한 뒤 올라갑니다.\n한 파일은 10MB까지입니다.', ok: '파일 고르기' })
+      .then(function (v) { if (v) pickMany(sendFiles); });
+  };
+  function sendFiles(list) {
+    var big = list.filter(function (f) { return f.size > MAX; }), ok = list.filter(function (f) { return f.size <= MAX; });
+    if (!ok.length) return toast('10MB가 넘어 보낼 수 없습니다. 큰 파일은 교무운영부에 구글 드라이브 링크로 알려 주세요.', 6000);
+    busy = true;
+    var results = [];
+    (function one(i) {
+      if (i >= ok.length) {
+        busy = false; prog(null);
+        var auto = results.filter(function (r) { return r.status === 'auto'; }), wait = results.filter(function (r) { return r.status === 'wait'; }), bad = results.filter(function (r) { return r.err; });
+        var lines = [];
+        if (auto.length) lines.push('바로 넣은 자료\n' + auto.map(function (r) { return '· ' + r.name + ' → ' + r.folderName; }).join('\n'));
+        if (wait.length) lines.push('교무운영부 확인 후 올라갈 자료\n' + wait.map(function (r) { return '· ' + r.name + ' (' + r.reason + ')'; }).join('\n'));
+        if (bad.length) lines.push('보내지 못한 자료\n' + bad.map(function (r) { return '· ' + r.name + ': ' + r.err; }).join('\n'));
+        if (big.length) lines.push('10MB가 넘어 보내지 않은 자료\n' + big.map(function (f) { return '· ' + f.name; }).join('\n'));
+        modal({ title: '보냈습니다', text: lines.join('\n\n'), cancel: false, ok: '확인' });
+        return;
+      }
+      var file = ok[i], label = '(' + (i + 1) + '/' + ok.length + ') "' + file.name + '"';
+      prog(label + ' 읽는 중...', 0);
+      file.arrayBuffer().then(function (buf) {
+        var bytes = new Uint8Array(buf);
+        return readText(file, bytes).then(function (text) {
+          var c = classify(file.name, text);
+          var id = db.ref('inbox').push().key, base = (c.status === 'auto' ? 'pubchunks/' : 'inchunks/') + id;
+          return sha(bytes).then(function (hx) {
+            return putChunks(base, bytes, label).then(function (n) {
+              var rec = { name: file.name, size: file.size, type: file.type || '', chunks: n, sha: hx, who: me(), at: firebase.database.ServerValue.TIMESTAMP,
+                status: c.status, folder: c.folder || '', reason: c.reason, cands: c.top.map(function (x) { return x.id; }).join(',') };
+              return db.ref('inbox/' + id).set(rec).then(function () {
+                if (c.status === 'auto') S.open[c.folder] = true;
+                results.push({ name: file.name, status: c.status, reason: c.reason, folderName: (S.folders[c.folder] || {}).name || '' });
+              });
+            });
+          });
+        });
+      }).catch(function (e) { results.push({ name: file.name, err: e.message || fail(e) }); }).then(function () { one(i + 1); });
+    })(0);
+  }
+
+  // ---- 승인 대기(관리자) / 확인 중(교직원) 표시 ----
+  function renderInbox() {
+    var box = $('inbox-box'), wait = inboxList('wait');
+    if (!S.admin) {
+      var mineW = wait.filter(function (x) { return x.who === me(); });
+      box.innerHTML = mineW.length ? '<p class="note inbox-mine">' + ico('inbox') + ' 내가 보낸 자료 ' + mineW.length + '건이 교무운영부 확인을 기다리고 있습니다.</p>' : '';
+      return;
+    }
+    if (!wait.length) { box.innerHTML = ''; return; }
+    var opts = folderList();
+    box.innerHTML = '<div class="inbox"><div class="inbox-hd">' + ico('inbox') + '<b>승인 대기 ' + wait.length + '건</b><span class="note">교직원이 보낸 자료 중 자동으로 넣지 못한 것입니다. 폴더를 고르고 승인하면 자료실에 올라갑니다.</span></div>' +
+      wait.map(function (x) {
+        var cands = String(x.cands || '').split(',').filter(Boolean);
+        return '<div class="inbox-row"><div class="nm"><b>' + h(x.name) + '</b><small>' + h(x.who || '') + ' · ' + day(x.at) + ' · ' + size(x.size) + '</small>' +
+          '<small class="why">' + h(x.reason || '') + '</small></div>' +
+          '<div class="inbox-act"><select data-inpick="' + x.id + '" aria-label="넣을 폴더">' +
+          '<option value="">폴더 고르기</option>' + opts.map(function (f) { return '<option value="' + f.id + '"' + (f.id === (x.folder || cands[0]) ? ' selected' : '') + '>' + h(f.name) + (cands.indexOf(f.id) >= 0 ? ' (추천)' : '') + '</option>'; }).join('') +
+          '</select><button type="button" data-inok="' + x.id + '">' + ico('check') + '승인</button>' +
+          '<button type="button" class="sub" data-inget="' + x.id + '">' + ico('download') + '받아 보기</button>' +
+          '<button type="button" class="sub" data-indel="' + x.id + '">돌려보내기</button></div></div>';
+      }).join('') + '</div>';
+  }
+  $('inbox-box').addEventListener('click', function (ev) {
+    var t = ev.target.closest('button'); if (!t) return;
+    var id = t.getAttribute('data-inok') || t.getAttribute('data-inget') || t.getAttribute('data-indel'), x = (S.inbox || {})[id]; if (!x) return;
+    if (t.hasAttribute('data-inget')) return fetchSave('inchunks/' + id, x);
+    if (t.hasAttribute('data-indel')) return confirmBox('돌려보내기', '"' + x.name + '"을(를) 자료실에 올리지 않고 지웁니다. 보낸 분께는 따로 알려 주세요.', '지우기').then(function (yes) {
+      if (yes) db.ref('inbox/' + id).remove().then(function () { return db.ref('inchunks/' + id).remove(); }).then(function () { toast('지웠습니다.'); }, function (e) { toast('지우지 못했습니다: ' + fail(e)); });
+    });
+    var fid = box_sel(id);
+    if (!fid) return toast('넣을 폴더를 골라 주세요.');
+    approve(id, x, fid);
+  });
+  function box_sel(id) { var s = $('inbox-box').querySelector('[data-inpick="' + id + '"]'); return s ? s.value : ''; }
+  function approve(id, x, fid) {
+    if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
+    busy = true;
+    var nid = db.ref('library/files').push().key, label = '"' + x.name + '"';
+    getChunks('inchunks/' + id, x.chunks, label).then(function (bytes) {
+      return putChunks('chunks/' + nid, bytes, label).then(function (n) {
+        return db.ref('library/files/' + nid).set({ name: x.name, size: x.size, stored: x.size, type: x.type || '', chunks: n, sha: x.sha || '', folder: fid, from: x.who || '', at: firebase.database.ServerValue.TIMESTAMP });
+      });
+    }).then(function () { return db.ref('inbox/' + id).remove(); }).then(function () { return db.ref('inchunks/' + id).remove(); })
+      .then(function () { S.open[fid] = true; toast('"' + ((S.folders[fid] || {}).name || '') + '" 폴더에 올렸습니다.'); },
+        function (e) { db.ref('chunks/' + nid).remove(); toast('승인하지 못했습니다: ' + (e.message || fail(e)), 6000); })
+      .then(function () { busy = false; prog(null); });
+  }
+  // 자동으로 들어간 자료를 관리자가 다른 폴더로 옮기기
+  function moveIn(id) {
+    var x = (S.inbox || {})[id]; if (!x) return;
+    modal({ title: '다른 폴더로 옮기기', text: '"' + x.name + '"', fields: [{ id: 'f', label: '폴더', type: 'select', value: x.folder, options: folderList().map(function (f) { return [f.id, f.name]; }) }], ok: '옮기기' })
+      .then(function (v) { if (v && v.f !== x.folder) db.ref('inbox/' + id + '/folder').set(v.f).then(function () { S.open[v.f] = true; toast('옮겼습니다.'); }); });
+  }
 
   /* PC 앱 설치: 크롬·엣지가 설치를 허락하면 단추를 보여 주고, 누르면 설치 창을 띄움 */
   var installEvt = null;
