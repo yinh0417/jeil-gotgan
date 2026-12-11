@@ -38,7 +38,12 @@
 </header>
 <main>
   <div class="card">
-    <label for="cur">지금 쓰는 입장 코드</label>
+    <label for="adm">관리자 코드 (교무운영부만 아는 번호)</label>
+    <div class="row"><input id="adm" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="adm">숫자 보기</button></div>
+    <p class="echo" id="adm-echo"></p>
+
+    <label for="cur">지금 쓰는 교직원 입장 코드</label>
     <div class="row"><input id="cur" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
       <button class="sub peekBtn" type="button" data-for="cur">숫자 보기</button></div>
     <p class="echo" id="cur-echo"></p>
@@ -61,7 +66,8 @@
     · 바꾸면 그동안 들어와 있던 모든 기기가 다음에 열 때 새 번호를 넣어야 합니다.<br>
     · 새 번호는 이음 메시지로 교직원에게 알려 주세요. 학년도가 바뀔 때, 번호가 밖으로 새었다고 의심될 때 바꿉니다.<br>
     · 111111, 123456처럼 쉬운 번호는 막아 둡니다.<br>
-    · 지금 번호를 잊어버렸다면 이 페이지로는 바꿀 수 없습니다. Claude에게 Firebase 콘솔에서 다시 만들어 달라고 하세요.
+    · 관리자 코드가 맞아야만 바꿀 수 있습니다. 교직원은 입장 코드를 정하거나 바꿀 수 없습니다.<br>
+    · 지금 번호를 잊어버렸다면 Firebase 콘솔(Authentication → 사용자)에서 비밀번호를 다시 정합니다.
   </p>
 </main>
 
@@ -71,12 +77,13 @@
 <script>
 (function () {
   var STAFF_EMAIL = 'gotgan-staff@jeil-gotgan.test';
+  var ADMIN_EMAIL = 'gotgan-admin@jeil-gotgan.test';
   var $ = function (id) { return document.getElementById(id); };
 
   function show(state, text) { var m = $('msg'); m.className = state; m.textContent = text; m.style.display = 'block'; }
 
   // 숫자만 6자리, 숫자 보기
-  ['cur', 'new1', 'new2'].forEach(function (id) {
+  ['adm', 'cur', 'new1', 'new2'].forEach(function (id) {
     $(id).addEventListener('input', function () {
       $(id).value = $(id).value.replace(/\D/g, '').slice(0, 6);
       echo(id);
@@ -105,7 +112,9 @@
   var auth = app.auth();
 
   $('go').onclick = function () {
-    var cur = $('cur').value, n1 = $('new1').value, n2 = $('new2').value;
+    var adm = $('adm').value, cur = $('cur').value, n1 = $('new1').value, n2 = $('new2').value;
+    if (!/^\d{6}$/.test(adm)) return show('bad', '관리자 코드 6자리를 넣어 주세요.');
+    if (n1 === adm) return show('bad', '교직원 입장 코드는 관리자 코드와 달라야 합니다.');
     if (!/^\d{6}$/.test(cur)) return show('bad', '지금 쓰는 입장 코드 6자리를 넣어 주세요.');
     if (!/^\d{6}$/.test(n1)) return show('bad', '새 입장 코드 6자리를 넣어 주세요.');
     if (n1 !== n2) return show('bad', '새 입장 코드 두 칸이 서로 다릅니다.');
@@ -113,16 +122,25 @@
     if (weak(n1)) return show('bad', '너무 쉬운 번호입니다. 다른 번호를 골라 주세요.');
 
     $('go').disabled = true;
-    show('ok', '바꾸는 중...');
-    auth.signInWithEmailAndPassword(STAFF_EMAIL, cur).then(function (c) {
+    show('ok', '관리자 코드 확인 중...');
+    var step = 'admin';
+    auth.signInWithEmailAndPassword(ADMIN_EMAIL, adm).then(function () {
+      return auth.signOut();
+    }).then(function () {
+      step = 'staff';
+      show('ok', '바꾸는 중...');
+      return auth.signInWithEmailAndPassword(STAFF_EMAIL, cur);
+    }).then(function (c) {
       return c.user.updatePassword(n1);
     }).then(function () {
       show('ok', '입장 코드를 바꿨습니다. 이제 새 번호로 들어올 수 있습니다. 교직원에게 새 번호를 알려 주세요.');
-      ['cur', 'new1', 'new2'].forEach(function (id) { $(id).value = ''; echo(id); });
+      ['adm', 'cur', 'new1', 'new2'].forEach(function (id) { $(id).value = ''; echo(id); });
       return auth.signOut();
     }).catch(function (e) {
       var c = (e && e.code) || '';
-      if (c.indexOf('invalid-credential') >= 0 || c.indexOf('wrong-password') >= 0) show('bad', '지금 쓰는 입장 코드가 맞지 않습니다.');
+      auth.signOut();
+      if (c.indexOf('invalid-credential') >= 0 || c.indexOf('wrong-password') >= 0 || c.indexOf('user-not-found') >= 0)
+        show('bad', step === 'admin' ? '관리자 코드가 맞지 않습니다. (관리자 계정을 아직 만들지 않았다면 Firebase 콘솔에서 먼저 만드세요.)' : '지금 쓰는 교직원 입장 코드가 맞지 않습니다.');
       else if (c.indexOf('too-many-requests') >= 0) show('bad', '여러 번 틀려서 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.');
       else if (c.indexOf('network') >= 0) show('bad', '인터넷 연결이 안 됩니다.');
       else show('bad', '바꾸지 못했습니다: ' + ((e && e.message) || e));
