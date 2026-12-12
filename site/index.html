@@ -315,9 +315,17 @@
     .dir-btns button { width:36px; }
     .flist { margin-left:12px; }
   }
+  /* 좌우 여백 그림: 넓은 화면에서만, 글 뒤에 깔고 클릭은 통과 */
+  .side-art { position:fixed; bottom:-12px; z-index:-1; width:min(440px, calc((100vw - 820px) / 2)); aspect-ratio:2/3; background:center bottom / 100% auto no-repeat; mix-blend-mode:multiply; pointer-events:none; opacity:.75; }
+  .side-art.l { left:0; -webkit-mask-image:linear-gradient(to left, transparent, #000 18%); mask-image:linear-gradient(to left, transparent, #000 18%); }
+  .side-art.r { right:0; -webkit-mask-image:linear-gradient(to right, transparent, #000 18%); mask-image:linear-gradient(to right, transparent, #000 18%); }
+  @media (max-width:1219px) { .side-art { display:none; } }
+  @media print { .side-art { display:none; } }
+  @media (min-width:1220px) { .side-art.l { background-image:url(side-left.jpg); } .side-art.r { background-image:url(side-right.jpg); } }
 </style>
 </head>
 <body>
+<div class="side-art l" aria-hidden="true"></div><div class="side-art r" aria-hidden="true"></div>
 
 <!-- 1. 입장 -->
 <section id="gate" class="gate hidden">
