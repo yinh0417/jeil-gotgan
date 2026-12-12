@@ -328,15 +328,16 @@
   .sbar input { height:52px; padding:0 20px 0 50px; border-radius:26px; font-size:18px; box-shadow:0 1px 2px rgba(31,30,28,.05); }
   .sbar input:focus { border-color:var(--roof); outline:2px solid var(--roof-soft); outline-offset:0; }
   .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; }
-  .tile { position:relative; width:100%; height:100%; min-width:0; padding:6px; border:1px solid var(--hair); border-radius:12px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; overflow:hidden; }
+  .tile { position:relative; width:100%; height:auto; min-width:0; padding:6px; border:1px solid var(--hair); border-radius:12px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; }
+  .tile > svg, .tile > b, .tile > small { flex:none; }
   .tile:hover { background:var(--card); border-color:var(--roof); }
   .tile svg { width:26px; height:26px; color:var(--roof); margin-bottom:2px; }
-  .tile b { font-size:17px; font-weight:600; line-height:1.25; max-width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .tile b { font-size:17px; font-weight:600; line-height:1.35; max-width:100%; overflow-wrap:anywhere; }
   .tile small { font-size:14px; font-weight:400; line-height:1.2; color:var(--muted); font-variant-numeric:tabular-nums; }
   .tile.none b { color:var(--muted); font-weight:500; } .tile.none svg { color:#a9a5a0; }
   .tile .newtag { position:absolute; top:6px; right:6px; padding:0 5px; border-radius:4px; background:var(--bad-soft); color:var(--bad); font-size:12px; font-weight:600; line-height:18px; }
   .tile .newtag i { font-style:normal; }
-  .tiles.tight .tile { gap:0; } .tiles.tight .tile svg { width:20px; height:20px; } .tiles.tight .tile small { display:none; }
+  .tiles.tight .tile { gap:0; } .tiles.tight .tile svg { width:20px; height:20px; } .tiles.tight .tile small { display:none; } .tiles.mini .tile svg { display:none; }
   .fpage { background:var(--card); border:1px solid var(--hair); border-radius:12px; overflow:hidden; }
   .fpage-hd { display:flex; align-items:center; gap:8px; min-height:60px; padding:8px 16px 8px 8px; }
   .fpage-hd h2 { margin:0; font-size:19px; font-weight:600; flex:1; min-width:0; }
@@ -763,16 +764,18 @@
     [/위원회|인사|교원|직원/, P_USERS]
   ];
   function tileIcon(n) { for (var i = 0; i < TILE_ICONS.length; i++) if (TILE_ICONS[i][0].test(n)) return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + TILE_ICONS[i][1] + '</svg>'; return ico('folder'); }
-  // 폴더 버튼이 화면 안에 다 들어오게 높이를 맞춤
+  // 폴더 버튼 크기: 먼저 글자가 다 들어가는 높이를 재고, 화면이 남으면 키움. 모자라면 개수 → 그림 순으로 뺌 (이름은 절대 자르지 않음)
   function fitTiles() {
-    var g = $('tiles'); if (!g || !g.offsetWidth) return;
+    var g = $('tiles'); if (!g || !g.offsetWidth || !g.children.length) return;
     var st = getComputedStyle(g), cols = st.gridTemplateColumns.split(' ').length, gap = parseFloat(st.rowGap) || 8, rows = Math.ceil(g.children.length / cols);
-    var lk = $('links-wrap'), below = (lk.offsetHeight ? lk.offsetHeight + 16 : 0) + parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
-    var room = window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - below, hgt = Math.floor((room - gap * (rows - 1)) / rows);
-    hgt = Math.max(48, Math.min(g.children[0].offsetWidth + 6, hgt));
-    g.style.gridAutoRows = hgt + 'px'; g.classList.toggle('tight', hgt < 72);
+    var lk = $('links-wrap'), below = (!S.admin && lk.offsetHeight ? lk.offsetHeight + 16 : 0) + parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
+    var room = Math.floor((window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - below - gap * (rows - 1)) / rows), need = 0;
+    g.style.gridAutoRows = '1fr';
+    [[], ['tight'], ['tight', 'mini']].some(function (c) { g.className = ['tiles'].concat(c).join(' '); need = Math.ceil(g.children[0].getBoundingClientRect().height); return need <= room; });
+    g.style.gridAutoRows = Math.max(need, 44, Math.min(g.children[0].offsetWidth + 6, room)) + 'px';
   }
   window.addEventListener('resize', fitTiles);
+  if (document.fonts) { document.fonts.ready.then(fitTiles); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitTiles); }
   function goFolder(id) { if (id && !S.cur && history.state !== 'f') history.pushState('f', ''); S.cur = id; S.q = ''; $('q').value = ''; render(); if (id) window.scrollTo(0, 0); }
   window.addEventListener('popstate', function () { if (S.cur || S.q) goFolder(null); });
   document.addEventListener('click', function (ev) {
@@ -788,6 +791,7 @@
     show('admin-badge', S.admin); show('admin-bar', S.admin && (S.tab || 'lib') === 'lib'); show('sub-admin', S.admin); show('tab-dir', S.admin);
     renderSub();
     renderDir();
+    show('menu-admin', S.admin);
     $('menu-admin').textContent = S.admin ? '관리자 끝내기' : '관리자';
     $('who').textContent = (S.admin || !localStorage.getItem(NAME_KEY)) ? '' : me();
     $('who').style.cursor = (!S.admin && staffNames().length) ? 'pointer' : '';
