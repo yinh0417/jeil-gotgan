@@ -315,6 +315,50 @@
     .dir-btns button { width:36px; }
     .flist { margin-left:12px; }
   }
+  /* 자료실: 위 가운데 검색, 네모 폴더 버튼 */
+  main { display:flex; flex-direction:column; }
+  #admin-bar { order:9; margin:24px 0 0; }
+  #view-lib { display:flex; flex-direction:column; }
+  #view-lib.hidden { display:none !important; }
+  #links-wrap { order:5; margin:16px 0 0; }
+  .lib-sec { display:none !important; }
+  main.home { padding-top:20px; padding-bottom:20px; }
+  .sbar { position:relative; width:100%; max-width:600px; margin:0 auto 20px; }
+  .sbar svg { position:absolute; left:18px; top:50%; margin-top:-10px; width:20px; height:20px; color:var(--muted); pointer-events:none; }
+  .sbar input { height:52px; padding:0 20px 0 50px; border-radius:26px; font-size:18px; box-shadow:0 1px 2px rgba(31,30,28,.05); }
+  .sbar input:focus { border-color:var(--roof); outline:2px solid var(--roof-soft); outline-offset:0; }
+  .tiles { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:10px; }
+  .tile { position:relative; width:100%; height:100%; min-width:0; padding:6px; border:1px solid var(--hair); border-radius:12px; background:var(--card); color:var(--ink); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; text-align:center; overflow:hidden; }
+  .tile:hover { background:var(--card); border-color:var(--roof); }
+  .tile svg { width:26px; height:26px; color:var(--roof); margin-bottom:2px; }
+  .tile b { font-size:17px; font-weight:600; line-height:1.25; max-width:100%; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .tile small { font-size:14px; font-weight:400; line-height:1.2; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .tile.none b { color:var(--muted); font-weight:500; } .tile.none svg { color:#a9a5a0; }
+  .tile .newtag { position:absolute; top:6px; right:6px; padding:0 5px; border-radius:4px; background:var(--bad-soft); color:var(--bad); font-size:12px; font-weight:600; line-height:18px; }
+  .tile .newtag i { font-style:normal; }
+  .tiles.tight .tile { gap:0; } .tiles.tight .tile svg { width:20px; height:20px; } .tiles.tight .tile small { display:none; }
+  .fpage { background:var(--card); border:1px solid var(--hair); border-radius:12px; overflow:hidden; }
+  .fpage-hd { display:flex; align-items:center; gap:8px; min-height:60px; padding:8px 16px 8px 8px; }
+  .fpage-hd h2 { margin:0; font-size:19px; font-weight:600; flex:1; min-width:0; }
+  .fpage-hd .cnt { color:var(--muted); font-size:15px; font-variant-numeric:tabular-nums; }
+  .fpage .tools { display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 12px; } .fpage .tools button { height:40px; padding:0 12px; font-size:15px; }
+  .fpage .flist { margin:0; border-left:0; padding-left:0; }
+  .back svg { transform:rotate(180deg); }
+  .file mark { background:#dcefe2; color:inherit; border-radius:3px; }
+  .file .where { color:var(--roof-ink); font-weight:500; }
+  @media (max-width:700px) {
+    .tiles { grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+    .tile .newtag i { display:none; }
+    .tile { padding:4px; gap:2px; } .tile svg { width:22px; height:22px; margin:0; } .tile b { font-size:16px; } .tile small { font-size:13px; }
+    .sbar { margin-bottom:12px; } .sbar input { height:48px; font-size:17px; }
+    main.home { padding-top:12px; padding-bottom:12px; }
+  }
+  nav.tabs button { white-space:nowrap; }
+  @media (max-width:520px) {
+    nav.tabs.many { gap:2px; padding:6px 4px; }
+    nav.tabs.many button { flex:1 1 auto; padding:0 4px; font-size:16px; }
+    nav.tabs.many .cnt-badge { margin-left:3px; min-width:20px; line-height:20px; font-size:13px; padding:0 4px; }
+  }
   /* 좌우 여백 그림: 넓은 화면에서만, 글 뒤에 깔고 클릭은 통과 */
   .side-art { position:fixed; bottom:-12px; z-index:-1; width:min(440px, calc((100vw - 820px) / 2)); aspect-ratio:2/3; background:center bottom / 100% auto no-repeat; mix-blend-mode:multiply; pointer-events:none; opacity:.75; }
   .side-art.l { left:0; -webkit-mask-image:linear-gradient(to left, transparent, #000 18%); mask-image:linear-gradient(to left, transparent, #000 18%); }
@@ -374,6 +418,7 @@
     <button type="button" data-tab="dir" id="tab-dir" class="hidden">폴더 관리</button>
   </nav>
   <main>
+    <div class="sbar" id="sbar"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="자료 이름으로 찾기 (예: 출장)" aria-label="자료 검색" autocomplete="off" enterkeyhint="search"></div>
     <div id="admin-bar" class="admin-bar hidden">
       <b>관리자 도구</b>
       <div class="use" id="usage"></div>
@@ -408,14 +453,13 @@
 
     <div id="view-lib">
     <button type="button" id="due-note" class="due-note hidden"></button>
-    <input id="q" class="search" type="search" placeholder="파일 이름 찾기">
 
     <div id="links-wrap">
       <h2 class="sec">바로가기</h2>
       <div class="links" id="links"></div>
     </div>
 
-    <h2 class="sec">자료실</h2>
+    <h2 class="sec lib-sec">자료실</h2>
     <div id="lib"></div>
     </div>
   </main>
@@ -679,12 +723,68 @@
         return auth.signInWithEmailAndPassword(ADMIN, v.c).then(function () { return ''; }, function (e) { return /invalid-credential|wrong-password/.test(String(e.code)) ? '관리자 코드가 맞지 않습니다.' : '들어가지 못했습니다: ' + fail(e); });
       } });
   };
-  $('q').addEventListener('input', function () { S.q = $('q').value.trim(); render(); });
+  $('q').addEventListener('input', function () { S.q = $('q').value.trim(); if (S.q && (S.tab || 'lib') !== 'lib') setTab('lib'); else render(); });
+
+  // 검색: 띄어쓴 낱말을 모두 포함하는 파일, 초성(ㅅㄱㄱ)도 됨, 파일 이름이 맞으면 폴더 이름보다 앞에
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function flat(s) { return String(s || '').normalize('NFC').toLowerCase().replace(/[\s_\-·.,()\[\]]+/g, ''); }
+  function cho(s) { return flat(s).replace(/[가-힣]/g, function (c) { return CHO[Math.floor((c.charCodeAt(0) - 44032) / 588)]; }); }
+  function score(x, q) {
+    var n = flat(x.name), d = flat((S.folders[x.folder] || {}).name), t = 0, ws = q.split(/\s+/).map(flat).filter(Boolean);
+    for (var i = 0; i < ws.length; i++) {
+      var w = ws[i], c = /^[ㄱ-ㅎ]+$/.test(w), p = (c ? cho(x.name) : n).indexOf(w), e = (c ? cho((S.folders[x.folder] || {}).name) : d).indexOf(w);
+      if (p < 0 && e < 0) return 0;
+      t += (p === 0 ? 4 : p > 0 ? 3 : 0) + (e >= 0 ? 1 : 0);
+    }
+    return t;
+  }
+  function mark(name, q) {
+    var ws = q.split(/\s+/).filter(Boolean).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    if (!ws.length) return h(name);
+    return String(name).split(new RegExp('(' + ws.join('|') + ')', 'i')).map(function (p, i) { return i % 2 ? '<mark>' + h(p) + '</mark>' : h(p); }).join('');
+  }
+  var P_USERS = '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>';
+  var TILE_ICONS = [
+    [/규정|규칙|지침/, '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'],
+    [/출결|학사|일정|신학기/, '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>'],
+    [/앨범|사진/, ICONS.image],
+    [/장학|졸업|입학/, '<path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/><path d="M22 10v6"/>'],
+    [/표창|상장/, '<circle cx="12" cy="8" r="6"/><path d="M15.5 12.9 17 22l-5-3-5 3 1.5-9.1"/>'],
+    [/복무|근무/, '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'],
+    [/겸직|업무/, '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/>'],
+    [/교권|안전|보호/, '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>'],
+    [/회의/, '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/>'],
+    [/성과|예산|수당/, '<circle cx="12" cy="12" r="10"/><path d="m7 9 2.5 7L12 9l2.5 7L17 9"/><path d="M6.5 12h11"/>'],
+    [/평가/, '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.300l6.900-1Z"/>'],
+    [/공시|홍보/, '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'],
+    [/생기부|생활기록/, ICONS.doc],
+    [/조직/, '<rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M5 16v-4h14v4"/><path d="M12 8v4"/>'],
+    [/학적|담임|학생/, '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'],
+    [/위원회|인사|교원|직원/, P_USERS]
+  ];
+  function tileIcon(n) { for (var i = 0; i < TILE_ICONS.length; i++) if (TILE_ICONS[i][0].test(n)) return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + TILE_ICONS[i][1] + '</svg>'; return ico('folder'); }
+  // 폴더 버튼이 화면 안에 다 들어오게 높이를 맞춤
+  function fitTiles() {
+    var g = $('tiles'); if (!g || !g.offsetWidth) return;
+    var st = getComputedStyle(g), cols = st.gridTemplateColumns.split(' ').length, gap = parseFloat(st.rowGap) || 8, rows = Math.ceil(g.children.length / cols);
+    var lk = $('links-wrap'), below = (lk.offsetHeight ? lk.offsetHeight + 16 : 0) + parseFloat(getComputedStyle(document.querySelector('main')).paddingBottom);
+    var room = window.innerHeight - (g.getBoundingClientRect().top + window.scrollY) - below, hgt = Math.floor((room - gap * (rows - 1)) / rows);
+    hgt = Math.max(48, Math.min(g.children[0].offsetWidth + 6, hgt));
+    g.style.gridAutoRows = hgt + 'px'; g.classList.toggle('tight', hgt < 72);
+  }
+  window.addEventListener('resize', fitTiles);
+  function goFolder(id) { if (id && !S.cur && history.state !== 'f') history.pushState('f', ''); S.cur = id; S.q = ''; $('q').value = ''; render(); if (id) window.scrollTo(0, 0); }
+  window.addEventListener('popstate', function () { if (S.cur || S.q) goFolder(null); });
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-tile],[data-back]'); if (!t) return;
+    if (t.hasAttribute('data-tile')) return goFolder(t.getAttribute('data-tile'));
+    if (history.state === 'f') history.back(); else goFolder(null);
+  });
 
   function render() {
     if ($('app').classList.contains('hidden')) return;
     if (!S.admin && (S.tab === 'dir' || S.tab === 'box')) return setTab('lib');
-    show('tab-box', S.admin); show('send-box', !S.admin);
+    show('sbar', (S.tab || 'lib') === 'lib'); show('tab-box', S.admin); show('send-box', !S.admin);
     show('admin-badge', S.admin); show('admin-bar', S.admin && (S.tab || 'lib') === 'lib'); show('sub-admin', S.admin); show('tab-dir', S.admin);
     renderSub();
     renderDir();
@@ -698,7 +798,7 @@
     show('links-wrap', links.length > 0 || S.admin);
     $('links').innerHTML = links.map(function (l) {
       return '<a href="' + h(l.url) + '" target="_blank" rel="noopener">' + ico('link') + h(l.name) + (S.admin ? '<span class="x" data-dellink="' + l.id + '" title="지우기">' + ico('x') + '</span>' : '') + '</a>';
-    }).join('') || '<span class="note">아직 바로가기가 없습니다. 위 "바로가기 추가"로 넣으세요.</span>';
+    }).join('') || '<span class="note">아직 바로가기가 없습니다. 아래 "바로가기 추가"로 넣으세요.</span>';
 
     // 사용량
     if (S.admin) {
@@ -714,36 +814,43 @@
     renderBox();
     var q = S.q, files = sorted(allFiles(), function (a, b) { return (b.at || 0) - (a.at || 0); });
     var folders = sorted(S.folders, function (a, b) { return (a.order || 0) - (b.order || 0); });
-    var html = folders.map(function (f) {
-      var list = files.filter(function (x) { return x.folder === f.id && (!q || x.name.indexOf(q) >= 0); });
-      if (q && !list.length) return '';
-      var anyNew = list.some(function (x) { return isNew(x.at); });
-      var open = q || S.open[f.id];
-      var rows = list.map(function (x) {
-        if (x.drive) return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic drive">' + ico('cloud') + '</div><div class="nm"><b>' + h(x.name) + '</b><small>구글 드라이브 · ' + day(x.at) +
-          (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') + '</small></div>' +
-          '<button type="button" class="sub" data-open="' + x.id + '">' + ico('link') + '열기</button>' +
-          (S.admin ? '<button type="button" class="sub" data-mvfile="' + x.id + '">옮기기</button>' : '') +
-          (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
-        return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic' + (x.locked ? ' lock' : '') + '">' + (x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + h(x.name) + '</b><small>' +
-          size(x.size) + ' · ' + day(x.at) + (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') +
-          (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '') + '</small></div>' +
-          '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>' +
-          (S.admin ? '<button type="button" class="sub" data-mvfile="' + x.id + '">옮기기</button>' : '') +
-          (S.admin ? '<button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
-      }).join('');
-      var tools = S.admin ? '<div class="tools"><button type="button" data-up="' + f.id + '">파일 올리기</button><button type="button" class="sub" data-uplock="' + f.id + '">' + ico('lock') + '잠긴 파일 올리기</button>' +
-        '<button type="button" class="sub" data-updrive="' + f.id + '">' + ico('cloud') + '드라이브 링크</button>' +
-        '<button type="button" class="sub" data-ren="' + f.id + '">이름 바꾸기</button>' + (list.length ? '' : '<button type="button" class="sub" data-delfolder="' + f.id + '">폴더 지우기</button>') + '</div>' : '';
-      return '<details class="folder' + (list.length ? '' : ' is-empty') + '" data-f="' + f.id + '"' + (open ? ' open' : '') + '><summary>' + ico('chev', 'chev') + ico('folder', 'fo-closed') + ico('folderOpen', 'fo-open') + '<span class="grow">' + h(f.name) + '</span>' + (anyNew ? '<span class="new">새 자료</span>' : '') +
-        '<span class="cnt">' + (list.length ? list.length + '개' : '비어 있음') + '</span></summary>' + tools + '<div class="flist">' + pkAll('lib', list) + (rows || '<div class="empty">아직 파일이 없습니다.</div>') + '</div></details>';
-    }).join('');
+    var html = '', cur = S.folders[S.cur] ? S.cur : null;
+    function fileRow(x, where) {
+      var dr = !!x.drive, sub = (where ? '<span class="where">' + h((S.folders[x.folder] || {}).name || '') + '</span> · ' : '') + (dr ? '구글 드라이브' : size(x.size)) + ' · ' + day(x.at) +
+        (isNew(x.at) ? ' · <span class="tag-new">새 자료</span>' : '') + (x.locked ? ' · <span class="tag-lock">' + h((S.groups[x.group] || {}).name || '잠김') + ' 비밀번호</span>' : '');
+      return '<div class="file">' + pk('lib:' + x.id) + '<div class="ic' + (dr ? ' drive' : x.locked ? ' lock' : '') + '">' + (dr ? ico('cloud') : x.locked ? ico('lock') : icon(x.name)) + '</div><div class="nm"><b>' + (where ? mark(x.name, q) : h(x.name)) + '</b><small>' + sub + '</small></div>' +
+        (dr ? '<button type="button" class="sub" data-open="' + x.id + '">' + ico('link') + '열기</button>' : '<button type="button" class="sub" data-get="' + x.id + '">' + ico('download') + '받기</button>') +
+        (S.admin ? '<button type="button" class="sub" data-mvfile="' + x.id + '">옮기기</button><button type="button" class="sub" data-delfile="' + x.id + '">지우기</button>' : '') + '</div>';
+    }
+    function tiles() {
+      return '<div class="tiles" id="tiles">' + folders.map(function (f) {
+        var list = files.filter(function (x) { return x.folder === f.id; });
+        return '<button type="button" class="tile' + (list.length ? '' : ' none') + '" data-tile="' + f.id + '" title="' + h(f.name) + '">' + (tileIcon(f.name)) + '<b>' + h(f.name) + '</b><small>' + (list.length ? list.length + '개' : '비어 있음') + '</small>' +
+          (list.some(function (x) { return isNew(x.at); }) ? '<span class="newtag">새<i> 자료</i></span>' : '') + '</button>';
+      }).join('') + '</div>';
+    }
+    function page() {
+      var f = S.folders[cur], list = files.filter(function (x) { return x.folder === cur; });
+      var tools = S.admin ? '<div class="tools"><button type="button" data-up="' + cur + '">파일 올리기</button><button type="button" class="sub" data-uplock="' + cur + '">' + ico('lock') + '잠긴 파일 올리기</button>' +
+        '<button type="button" class="sub" data-updrive="' + cur + '">' + ico('cloud') + '드라이브 링크</button><button type="button" class="sub" data-ren="' + cur + '">이름 바꾸기</button>' +
+        (list.length ? '' : '<button type="button" class="sub" data-delfolder="' + cur + '">폴더 지우기</button>') + '</div>' : '';
+      return '<div class="fpage"><div class="fpage-hd"><button type="button" class="ghost back" data-back>' + ico('arrow') + '전체 폴더</button><h2>' + h(f.name) + '</h2><span class="cnt">' + list.length + '개</span></div>' + tools +
+        '<div class="flist">' + pkAll('lib', list) + (list.map(function (x) { return fileRow(x); }).join('') || '<div class="empty">아직 파일이 없습니다.</div>') + '</div></div>';
+    }
+    if (q) {
+      var hit = files.map(function (x) { return { x: x, s: score(x, q) }; }).filter(function (r) { return r.s > 0; }).sort(function (a, b) { return b.s - a.s || (b.x.at || 0) - (a.x.at || 0); }).map(function (r) { return r.x; });
+      html = '<div class="fpage"><div class="fpage-hd"><button type="button" class="ghost back" data-back>' + ico('arrow') + '전체 폴더</button><h2>검색 결과</h2><span class="cnt">' + hit.length + '개</span></div><div class="flist">' + pkAll('lib', hit) +
+        (hit.map(function (x) { return fileRow(x, true); }).join('') || '<div class="empty">"' + h(q) + '"에 맞는 파일이 없습니다. 낱말을 줄이거나 띄어서 찾아 보세요.</div>') + '</div></div>';
+    } else if (!folders.length) html = '';
+    else html = cur ? page() : tiles();
+    document.querySelector("nav.tabs").classList.toggle("many", S.admin);
+    document.querySelector('main').classList.toggle('home', !q && !cur && (S.tab || 'lib') === 'lib');
     var emptyMsg = S.admin ? '<p class="note">폴더를 만드는 중입니다...</p>' :
       '<div class="folder" style="padding:20px"><b>아직 올라온 자료가 없습니다.</b>' +
       '<p class="note" style="margin:4px 0 16px">교무운영부 관리자가 먼저 관리자 코드로 들어가 폴더와 자료를 올리면 여기에 나타납니다.</p>' +
       '<button type="button" id="empty-admin">관리자 코드로 들어가기</button></div>';
     pickBar();
-    $('lib').innerHTML = html || (q ? '<p class="note">"' + h(q) + '"(이)가 들어간 파일이 없습니다.</p>' : emptyMsg);
+    $('lib').innerHTML = html || emptyMsg; fitTiles();
     if ($('empty-admin')) $('empty-admin').onclick = function () { $('menu-admin').click(); };
   }
 
@@ -1230,7 +1337,7 @@
     if (S.admin) {
       html = items.map(adminCard).join('') || '<p class="note">아직 제출 항목이 없습니다. 위 "새 제출 항목"으로 만드세요.<br>교직원 명단(부서·담임 반)과 반별 학생 수를 먼저 넣어 두면 대상과 미제출자를 바로 셀 수 있습니다.</p>';
     } else if (!staffNames().length) {
-      html = '<p class="note">교무운영부가 교직원 명단을 넣으면 제출할 수 있습니다.</p>';
+      html = '';
     } else if (!me_) {
       html = '<p class="note">제출하려면 먼저 이름을 골라 주세요.</p><button type="button" data-act="pickname">이름 고르기</button>';
     } else {
@@ -1685,7 +1792,12 @@
   // ---- 교직원: 제출하기 ----
   $('send-lib').onclick = function () {
     if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
-    pickMany(sendFiles);
+    pickMany(function (list) {
+      if (myName()) return sendFiles(list);
+      modal({ title: '누가 내는 자료인가요?', text: '교무운영부가 누가 냈는지 알 수 있게 이름을 적어 주세요. 처음 한 번만 적으면 이 기기가 기억합니다.', ok: '제출하기',
+        fields: [{ id: 'n', label: '이름' }], check: function (v) { return v.n.trim() ? '' : '이름을 적어 주세요.'; } })
+        .then(function (v) { if (!v) return toast('제출하지 않았습니다.'); localStorage.setItem(NAME_KEY, v.n.trim().slice(0, 20)); render(); sendFiles(list); });
+    });
   };
   function sendFiles(list) {
     var big = list.filter(function (f) { return f.size > MAX; }), ok = list.filter(function (f) { return f.size <= MAX; });
