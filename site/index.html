@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-g="on">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -380,9 +380,57 @@
   @media (max-width:1219px) { .side-art { display:none; } }
   @media print { .side-art { display:none; } }
   @media (min-width:1220px) { .side-art.l { background-image:url(side-left.jpg); } .side-art.r { background-image:url(side-right.jpg); } }
+/* 리퀴드 글래스: 본관 수채화 위에 흐림·빛 테두리·윗면 반사로 유리판을 얹는다 (html data-g="on") */
+html[data-g="on"] {
+  --glass:rgba(255,255,255,.42); --glass-strong:rgba(255,255,255,.62); --glass-edge:rgba(255,255,255,.7);
+  --glass-shadow:0 1px 1px rgba(255,255,255,.6) inset, 0 -1px 1px rgba(255,255,255,.18) inset, 0 10px 30px rgba(18,38,28,.16), 0 1px 3px rgba(18,38,28,.08);
+  --hair:rgba(255,255,255,.45); --hair-strong:rgba(255,255,255,.6); --raised:rgba(255,255,255,.5);
+}
+html[data-g="on"] body { background:#cfe3ec; }
+html[data-g="on"] body::before { content:""; position:fixed; inset:-24px; z-index:-2; background:url(bg-watercolor.jpg) center bottom / cover no-repeat, linear-gradient(180deg, #a9d2ea 0, #d7ebf3 45%, #f2f6ef 100%); background-blend-mode:multiply; filter:saturate(1.2); }
+html[data-g="on"] body::after { content:""; position:fixed; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.05) 40%, rgba(20,40,30,.10)); pointer-events:none; }
+html[data-g="on"] .side-art { display:none; }
+
+/* 유리판 공통 */
+html[data-g="on"] :is(header.top, nav.tabs, .tile, .sbar input, .admin-bar, .folder, .links a, #modal .box, .gate-box, .fpage-hd, .item, .stat, .grid-wrap, button.sub, .file .ic, input, select, textarea) {
+  background:var(--glass); -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%);
+  border:1px solid var(--glass-edge); box-shadow:var(--glass-shadow);
+}
+/* Chrome에서는 유리 가장자리가 뒤를 살짝 굴절시키게 */
+@supports (backdrop-filter:url(#x)) {
+  html[data-g="on"]:not(.lite) :is(.tile, header.top, .sbar input) { backdrop-filter:url(#lg-bend) blur(18px) saturate(180%); }
+}
+html[data-g="on"] header.top { background:rgba(255,255,255,.38); border-width:0 0 1px; border-radius:0; }
+html[data-g="on"] nav.tabs { width:fit-content; max-width:calc(100% - 16px); margin:10px auto 0; top:66px; padding:4px; border-radius:999px; background:rgba(255,255,255,.36); }
+html[data-g="on"] nav.tabs button { background:transparent !important; box-shadow:none !important; color:#33413a !important; height:38px; }
+html[data-g="on"] nav.tabs button.on { background:rgba(255,255,255,.85) !important; color:var(--ink) !important; box-shadow:0 1px 0 #fff inset, 0 4px 12px rgba(18,38,28,.14) !important; }
+html[data-g="on"] .tile { border-radius:22px; position:relative; overflow:hidden; transition:transform .18s var(--ease), background-color .18s var(--ease); }
+html[data-g="on"] .tile::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(160deg, rgba(255,255,255,.75) 0, rgba(255,255,255,0) 38%), radial-gradient(120% 60% at 50% 120%, rgba(255,255,255,.35), transparent 60%); opacity:.7; }
+html[data-g="on"] .tile:hover { background:var(--glass-strong); border-color:#fff; transform:translateY(-1px); }
+html[data-g="on"] .tile:active { transform:scale(.97); }
+html[data-g="on"] .tile svg { color:var(--roof-ink); }
+html[data-g="on"] .tile small, html[data-g="on"] .note, html[data-g="on"] .muted { color:#3f4a44; }
+html[data-g="on"] .sbar input { border-radius:28px; background:rgba(255,255,255,.5); }
+html[data-g="on"] .sbar input:focus { outline:3px solid rgba(47,125,79,.25); border-color:#fff; }
+html[data-g="on"] .admin-bar, html[data-g="on"] .folder, html[data-g="on"] .fpage-hd, html[data-g="on"] .item, html[data-g="on"] .grid-wrap { border-radius:22px; }
+html[data-g="on"] .file { border-top-color:rgba(255,255,255,.45); }
+html[data-g="on"] :is(button.sub, .links a, .admin-bar .row button) { border-radius:999px; background:rgba(255,255,255,.5); }
+html[data-g="on"] button:not(.sub):not(.ghost):not(.tile):not(.danger) { border-radius:999px; background:linear-gradient(180deg, #3d9462, #2a7148); box-shadow:0 1px 0 rgba(255,255,255,.45) inset, 0 6px 16px rgba(34,96,60,.28); }
+html[data-g="on"] header.top button { border-radius:999px; background:rgba(255,255,255,.45) !important; color:var(--ink) !important; box-shadow:0 1px 0 rgba(255,255,255,.7) inset !important; }
+html[data-g="on"] #modal { background:rgba(20,30,25,.22); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+html[data-g="on"] #modal .box { background:rgba(255,255,255,.72); border-radius:28px; }
+html[data-g="on"] :is(input, select, textarea) { background:rgba(255,255,255,.55); box-shadow:0 1px 2px rgba(18,38,28,.06) inset; border-radius:12px; }
+html[data-g="on"] .gate-box { padding:32px 24px; border-radius:32px; }
+html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
+@media (prefers-reduced-transparency:reduce) { html[data-g="on"] :is(header.top, nav.tabs, .tile, .admin-bar, .folder, #modal .box, .gate-box) { background:rgba(255,255,255,.92); backdrop-filter:none; -webkit-backdrop-filter:none; } }
+
+  @media print { html[data-g="on"] body::before, html[data-g="on"] body::after { display:none; } }
+
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lg-bend" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="b"/><feDisplacementMap in="SourceGraphic" in2="b" scale="18" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div class="side-art l" aria-hidden="true"></div><div class="side-art r" aria-hidden="true"></div>
 
 <!-- 1. 입장 -->
