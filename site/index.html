@@ -360,6 +360,19 @@
     nav.tabs.many button { flex:1 1 auto; padding:0 4px; font-size:16px; }
     nav.tabs.many .cnt-badge { margin-left:3px; min-width:20px; line-height:20px; font-size:13px; padding:0 4px; }
   }
+  /* 교직원 명단 불러오기 */
+  #modal .box.wide { max-width:720px; }
+  .ros-up { border:1px dashed var(--hair-strong); border-radius:12px; padding:16px; margin:12px 0 16px; background:var(--bg); }
+  .ros-up.over { border-color:var(--roof); background:var(--roof-soft); }
+  .ros-up .note { margin:4px 0 12px; font-size:15px; } .ros-up .ros-ext { margin:12px 0 0; font-size:14px; }
+  .ros-sum { display:flex; flex-wrap:wrap; gap:4px 12px; margin:8px 0 0; font-variant-numeric:tabular-nums; } .ros-sum b { font-weight:600; } .ros-sum span { color:var(--bad); }
+  .ros-note { margin:4px 0 12px; font-size:15px; } .ros-bad { color:var(--bad); margin-bottom:12px; }
+  .ros-wrap { max-height:min(46vh, 480px); }
+  #ros th:last-child, #ros td:last-child { width:44px; padding:4px 0; } #ros th:nth-child(3) { width:104px; }
+  #ros td { vertical-align:top; } #ros td button { width:40px; padding:0; }
+  #ros tr.ask td { background:var(--bad-soft); } #ros small { display:block; color:var(--bad); font-size:14px; padding:2px 8px; }
+  .ros-add { margin:12px 0 16px; height:40px; }
+  @media (max-width:560px) { #ros th:nth-child(3) { width:60px; } #ros th:last-child, #ros td:last-child { width:36px; } #ros td button { width:32px; } #ros input { padding-left:6px; padding-right:6px; } }
   /* 좌우 여백 그림: 넓은 화면에서만, 글 뒤에 깔고 클릭은 통과 */
   .side-art { position:fixed; bottom:-12px; z-index:-1; width:min(440px, calc((100vw - 820px) / 2)); aspect-ratio:2/3; background:center bottom / 100% auto no-repeat; mix-blend-mode:multiply; pointer-events:none; opacity:.75; }
   .side-art.l { left:0; -webkit-mask-image:linear-gradient(to left, transparent, #000 18%); mask-image:linear-gradient(to left, transparent, #000 18%); }
@@ -555,7 +568,7 @@
   // fields: [{id,label,type:'text'|'secret'|'textarea'|'select',value,options:[[v,t]],placeholder,max,numeric}]
   function modal(o) {
     return new Promise(function (resolve) {
-      var m = $('modal'), html = '<div class="box"><h3>' + h(o.title) + '</h3>';
+      var m = $('modal'), html = '<div class="box' + (o.wide ? ' wide' : '') + '"><h3>' + h(o.title) + '</h3>';
       if (o.text) html += '<div class="text">' + h(o.text) + '</div>';
       if (o.html) html += o.html;
       (o.fields || []).forEach(function (f) {
@@ -1165,23 +1178,106 @@
       fields: [{ id: 'w', label: '낱말', type: 'textarea', value: S.settings.watch || DEFAULT_WATCH }] })
       .then(function (v) { if (v) db.ref('settings/watch').set(v.w.trim()).then(function () { toast('저장했습니다.'); }); });
   };
+  // ---- 교직원 명단: 파일을 이 컴퓨터 안에서만 읽어 이름·부서·담임 반만 뽑고, 확인한 뒤 저장 (원본과 나머지 정보는 서버에 안 올라감) ----
+  var rosterLib = null;
+  function loadRoster() {
+    if (window.Roster) return Promise.resolve(window.Roster);
+    return rosterLib = rosterLib || new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'roster.js?v=1';
+      s.onload = function () { ok(window.Roster); }; s.onerror = function () { rosterLib = null; s.remove(); no(new Error('읽기 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요')); };
+      document.head.appendChild(s);
+    });
+  }
+  function staffRows(l) { return l.map(function (p) { return [p.name, p.dept, p.room].join('\t').replace(/\t+$/, ''); }).join('\n'); }
+  function staffSum(l) {
+    var d = {}; l.forEach(function (p) { if (p.dept) d[p.dept] = 1; });
+    return l.length + '명 · 부서 ' + Object.keys(d).length + '개 · 담임 ' + l.filter(function (p) { return p.room; }).length + '명';
+  }
+  // 이름이 같은 사람은 "이름(부서)"로 나눠 적어 둘 다 남긴다
+  function splitSame(l) {
+    var n = {}, seen = {}; l.forEach(function (p) { n[p.name] = (n[p.name] || 0) + 1; });
+    return l.map(function (p) { return n[p.name] > 1 && p.dept ? { name: p.name + '(' + p.dept + ')', dept: p.dept, room: p.room } : p; })
+      .filter(function (p) { if (seen[p.name]) return false; seen[p.name] = 1; return true; });
+  }
+  function saveStaff(l) {
+    return db.ref('settings/staff').set(staffRows(l)).then(function () { toast('교직원 명단을 저장했습니다. ' + staffSum(l), 5000); },
+      function (e) { toast('저장하지 못했습니다: ' + fail(e), 6000); });
+  }
+  function rosterFiles(files) {
+    if (busy) return toast('다른 작업이 끝난 뒤에 해 주세요.');
+    busy = true; prog('명단을 읽는 중...', 0.3);
+    var all = { tables: [], lines: [] }, bad = [], R;
+    loadRoster().then(function (r) {
+      R = r;
+      return files.reduce(function (p, f) {
+        return p.then(function () { return R.read(f); }).then(function (d) { all.tables = all.tables.concat(d.tables); all.lines = all.lines.concat(d.lines); },
+          function (e) { bad.push('· ' + f.name + ': ' + (e.message || '읽지 못했습니다')); });
+      }, Promise.resolve());
+    }).then(function () {
+      var depts = []; staffList().forEach(function (p) { if (p.dept && depts.indexOf(p.dept) < 0) depts.push(p.dept); });
+      return R.analyze(all, { depts: depts });
+    }).then(function (res) {
+      busy = false; prog(null); all = null;
+      var msg = bad.length ? '읽지 못한 파일\n' + bad.join('\n') : '';
+      if (res.student) return modal({ title: '학생 명단으로 보입니다', text: '학생 개인정보는 여기에 저장하지 않습니다. 교직원만 있는 파일을 골라 주세요.', cancel: false });
+      if (!res.people.length) return modal({ title: '교직원 이름을 찾지 못했습니다', cancel: false,
+        text: (msg ? msg + '\n\n' : '') + '"성명"과 "부서" 칸이 있는 표가 가장 잘 읽힙니다. 사진이나 스캔한 문서는 읽을 수 없습니다.' });
+      reviewStaff(res.people, msg);
+    }).catch(function (e) { busy = false; prog(null); toast('명단을 읽지 못했습니다: ' + (e.message || fail(e)), 6000); });
+  }
+  function reviewStaff(list, msg) {
+    var cur = staffList(), ask = list.filter(function (p) { return p.check; }).length;
+    list = list.slice().sort(function (a, b) { return (b.check ? 1 : 0) - (a.check ? 1 : 0); });
+    var row = function (p) {
+      return '<tr' + (p.check ? ' class="ask"' : '') + '><td><input value="' + h(p.name) + '" aria-label="이름">' + (p.check ? '<small>' + h(p.check) + '</small>' : '') + '</td><td><input value="' + h(p.dept) + '" list="ros-depts" aria-label="부서"></td>' +
+        '<td><input value="' + h(p.room) + '" placeholder="-" aria-label="담임 반"></td><td><button type="button" class="ghost" data-rosdel aria-label="이 줄 빼기">' + ico('x') + '</button></td></tr>';
+    };
+    var ds = {}; cur.concat(list).forEach(function (p) { if (p.dept) ds[p.dept] = 1; });
+    var read = function () {
+      return Array.prototype.map.call($('ros').querySelectorAll('tbody tr'), function (tr) {
+        var i = tr.querySelectorAll('input'); return { name: i[0].value.replace(/[\t,\n]/g, ' ').trim(), dept: i[1].value.replace(/[\t,\n]/g, ' ').trim(), raw: i[2].value.trim(), room: normRoom(i[2].value) };
+      }).filter(function (p) { return p.name; });
+    };
+    var fields = cur.length ? [{ id: 'how', label: '저장 방법', type: 'select', options: [['add', '지금 명단(' + cur.length + '명)에 더하고 고치기'], ['new', '지금 명단을 지우고 이것으로 바꾸기']] }] : [], out;
+    var p = modal({ title: '읽은 명단 확인', wide: true, ok: '이대로 저장', fields: fields,
+      html: '<p class="ros-sum"><b id="ros-n">' + staffSum(list) + '</b>' + (ask ? '<span>확인 필요 ' + ask + '명은 맨 위에 있습니다</span>' : '') + '</p>' +
+        '<p class="note ros-note">이름·부서·담임 반만 뽑았습니다. 전화번호나 생년월일 같은 다른 정보와 원본 파일은 저장하지 않습니다. 틀린 칸은 눌러서 바로 고치세요.</p>' +
+        (msg ? '<div class="text ros-bad">' + h(msg) + '</div>' : '') +
+        '<div class="grid-wrap ros-wrap"><table class="grid" id="ros"><thead><tr><th>이름</th><th>부서</th><th>담임 반</th><th></th></tr></thead><tbody>' + list.map(row).join('') + '</tbody></table></div>' +
+        '<datalist id="ros-depts">' + Object.keys(ds).map(function (d) { return '<option value="' + h(d) + '">'; }).join('') + '</datalist><button type="button" class="sub ros-add" id="ros-add">한 명 더하기</button>',
+      check: function () {
+        out = read(); var b = out.filter(function (p) { return p.raw && p.raw !== '-' && !p.room; })[0];
+        if (b) return b.name + ' 님의 담임 반을 "1-3"처럼 적어 주세요.';
+        return out.length ? '' : '저장할 사람이 없습니다.';
+      } });
+    $('ros').onclick = function (ev) { var x = ev.target.closest('[data-rosdel]'); if (x) { x.closest('tr').remove(); $('ros-n').textContent = staffSum(read()); } };
+    $('ros').oninput = function () { $('ros-n').textContent = staffSum(read()); };
+    $('ros').onkeydown = function (ev) { if (ev.key === 'Enter') { ev.stopPropagation(); ev.preventDefault(); } };
+    $('ros-add').onclick = function () { $('ros').querySelector('tbody').insertAdjacentHTML('afterbegin', row({ name: '', dept: '', room: '', check: '' })); $('ros').querySelector('input').focus(); };
+    p.then(function (v) {
+      if (!v) return toast('명단을 저장하지 않았습니다.');
+      out = splitSame(out);
+      if (v.how === 'add') {
+        var by = {}, l = cur.map(function (p) { return by[p.name] = { name: p.name, dept: p.dept, room: p.room }; });
+        out.forEach(function (p) { var o = by[p.name]; if (o) { o.dept = p.dept || o.dept; o.room = p.room || o.room; } else l.push(p); });
+        out = l;
+      }
+      saveStaff(out);
+    });
+  }
   $('a-staff').onclick = function () {
     var cur = staffList();
-    modal({ title: '교직원 명단', text: '엑셀에서 [이름 | 부서 | 담임 반] 세 열을 함께 복사해 붙여 넣습니다. 한 줄에 한 사람입니다.\n직접 칠 때는 "이동규 교무운영부" 또는 "김담임 1학년부 1-3"처럼 띄어 적으면 됩니다.\n담임 반은 "1-3" 또는 "1학년 3반"처럼 적고, 담임이 아니면 비워 둡니다.\n명단은 이름 고르기, 제출 대상, 미제출자 확인에 쓰입니다.',
-      fields: [{ id: 's', label: '명단 (' + cur.length + '명)', type: 'textarea', placeholder: '홍길동\t교무운영부\t\n김담임\t1학년부\t1-3', value: cur.map(function (p) { return [p.name, p.dept, p.room].join('\t').replace(/\t+$/, ''); }).join('\n') }] })
-      .then(function (v) {
-        if (!v) return;
-        var lines = v.s.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
-        // 띄어쓰기로 적은 줄도 탭으로 바꿔 저장해서, 다시 열었을 때 어떻게 읽혔는지 보이게 한다
-        var norm = lines.map(parseStaffLine).filter(Boolean).map(function (p) { return [p.name, p.dept, p.room].join('\t').replace(/\t+$/, ''); });
-        db.ref('settings/staff').set(norm.join('\n')).then(function () {
-          var l = staffList();
-          modal({ title: '교직원 명단 저장', cancel: false, ok: '확인',
-            text: l.length + '명을 저장했습니다. 담임 ' + l.filter(function (p) { return p.room; }).length + '명.\n아래처럼 읽었습니다. 틀린 줄이 있으면 다시 고쳐 주세요.',
-            html: '<div class="grid-wrap"><table class="grid"><tr><th>이름</th><th>부서</th><th>담임 반</th></tr>' +
-              l.slice(0, 200).map(function (p) { return '<tr><td>' + h(p.name) + '</td><td>' + h(p.dept) + '</td><td>' + h(p.room || '-') + '</td></tr>'; }).join('') + '</table></div>' });
-        });
-      });
+    var p = modal({ title: '교직원 명단', ok: '적은 대로 저장',
+      html: '<div class="ros-up" id="ros-up"><b>파일에서 불러오기</b><p class="note">업무분장표, 교직원 명부, 담임 배정표를 고르면 이름·부서·담임 반을 자동으로 나눕니다. 여러 파일을 함께 골라도 됩니다.</p><button type="button" id="ros-pick">파일 고르기</button>' +
+        '<p class="note ros-ext">한글(hwp·hwpx), 엑셀(xlsx·xls·csv), 워드(docx), 파워포인트(pptx), PDF, 텍스트(txt), 오픈문서(ods·odt)</p></div>',
+      fields: [{ id: 's', label: '직접 적기 · 지금 명단 ' + cur.length + '명 (이름, 부서, 담임 반 순서)', type: 'textarea', placeholder: '홍길동 교무운영부\n김담임 1학년부 1-3', value: staffRows(cur) }] });
+    var go = function (files) { $('m-cancel').click(); setTimeout(function () { rosterFiles(files); }, 0); };
+    $('ros-pick').onclick = function () { pickMany(go); };
+    var u = $('ros-up');
+    u.ondragover = function (ev) { ev.preventDefault(); u.classList.add('over'); };
+    u.ondragleave = function () { u.classList.remove('over'); };
+    u.ondrop = function (ev) { ev.preventDefault(); var f = Array.prototype.slice.call(ev.dataTransfer.files); if (f.length) go(f); };
+    p.then(function (v) { if (v) saveStaff(splitSame(v.s.split(/\r?\n/).map(parseStaffLine).filter(function (p) { return p && p.name; }))); });
   };
   $('a-group').onclick = function () {
     var gs = sorted(S.groups, function (a, b) { return a.name < b.name ? -1 : 1; });
