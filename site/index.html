@@ -552,6 +552,17 @@
   function toB64(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
   function fromB64(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
   function rand(n) { var u = new Uint8Array(n); crypto.getRandomValues(u); return u; }
+  // 저장 공간 아끼기: 올릴 때 deflate로 줄여 두고(5% 넘게 줄 때만), 받을 때 원래 파일로 되돌린다. 파일 이름·확장자는 그대로.
+  function shrink(u8) {
+    if (!window.CompressionStream) return Promise.resolve(null);
+    return new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()
+      .then(function (b) { b = new Uint8Array(b); return b.length < u8.length * 0.95 ? b : null; }, function () { return null; });
+  }
+  function unshrink(u8, z) {
+    if (!z) return Promise.resolve(u8);
+    if (window.DecompressionStream) return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
+    return loadRoster().then(function (R) { return R.inflate(u8); });
+  }
   function sha(u8) { return crypto.subtle.digest('SHA-256', u8).then(function (b) { return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join(''); }); }
   function keyOf(pw, salt) {
     return crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (base) {
@@ -820,7 +831,7 @@
     // 사용량
     if (S.admin) {
       var used = 0; Object.keys(S.files).forEach(function (k) { used += (S.files[k].stored || S.files[k].size || 0) * 4 / 3; });
-      inboxList().forEach(function (x) { used += (x.size || 0) * 4 / 3; });
+      inboxList().forEach(function (x) { used += (x.stored || x.size || 0) * 4 / 3; });
       var full = used / QUOTA >= 0.8;
       $('usage').textContent = '저장 공간 약 ' + size(used) + ' / 1GB 사용 (무료 한도)' + (full ? ' · 거의 찼습니다. 큰 파일은 드라이브 링크로 올리세요' : '');
       $('usage').classList.toggle('full', full); $('usage-bar').parentNode.classList.toggle('full', full);
@@ -921,7 +932,7 @@
         if (!f.locked) return all;
         prog('"' + f.name + '" 푸는 중...', 1);
         return keyOf(pw, fromB64(f.salt)).then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(f.iv) }, k, all); }).then(function (b) { return new Uint8Array(b); });
-      }).then(function (bytes) {
+      }).then(function (b) { return unshrink(b, f.z); }).then(function (bytes) {
         return sha(bytes).then(function (hx) {
           if (f.sha && hx !== f.sha) throw new Error('받은 파일이 원본과 다릅니다. 다시 받아 주세요.');
           save(bytes, f.name, f.type);
@@ -994,13 +1005,14 @@
     var id = db.ref('library/files').push().key, label = '(' + n + '/' + total + ') "' + file.name + '"';
     prog(label + ' 읽는 중...', 0);
     return file.arrayBuffer().then(function (buf) {
-      var plain = new Uint8Array(buf);
-      return sha(plain).then(function (hx) {
-        if (!ctx.locked) return { data: plain, meta: {} , sha: hx };
+      var orig = new Uint8Array(buf), plain = orig, zm = {};
+      return Promise.all([sha(orig), shrink(orig)]).then(function (rr) {
+        var hx = rr[0]; if (rr[1]) { plain = rr[1]; zm = { z: 1 }; }
+        if (!ctx.locked) return { data: plain, meta: zm, sha: hx };
         prog(label + ' 암호화 중...', 0);
         var salt = rand(16), iv = rand(12);
         return keyOf(ctx.pw, salt).then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, plain); })
-          .then(function (ct) { return { data: new Uint8Array(ct), meta: { locked: true, group: ctx.group, salt: toB64(salt), iv: toB64(iv) }, sha: hx }; });
+          .then(function (ct) { return { data: new Uint8Array(ct), meta: Object.assign({ locked: true, group: ctx.group, salt: toB64(salt), iv: toB64(iv) }, zm), sha: hx }; });
       });
     }).then(function (r) {
       var n2 = Math.max(1, Math.ceil(r.data.length / CHUNK)), i = 0;
@@ -1382,13 +1394,13 @@
   function fileToStore(base, file, label) {
     return file.arrayBuffer().then(function (buf) {
       var u = new Uint8Array(buf);
-      return sha(u).then(function (hx) { return putChunks(base, u, label).then(function (n) { return { name: file.name, size: file.size, type: file.type || '', chunks: n, sha: hx }; }); });
+      return Promise.all([sha(u), shrink(u)]).then(function (r) { var d = r[1] || u; return putChunks(base, d, label).then(function (n) { var m = { name: file.name, size: file.size, stored: d.length, type: file.type || '', chunks: n, sha: r[0] }; if (r[1]) m.z = 1; return m; }); });
     });
   }
   function fetchSave(base, meta, saveName) {
     if (busy) return Promise.resolve();
     busy = true;
-    return getChunks(base, meta.chunks, '"' + meta.name + '"').then(function (b) {
+    return getChunks(base, meta.chunks, '"' + meta.name + '"').then(function (b) { return unshrink(b, meta.z); }).then(function (b) {
       return sha(b).then(function (hx) { if (meta.sha && hx !== meta.sha) throw new Error('받은 파일이 원본과 다릅니다.'); save(b, saveName || meta.name, meta.type); });
     }).catch(function (e) { toast('받지 못했습니다: ' + (e.message || fail(e)), 6000); }).then(function () { busy = false; prog(null); });
   }
@@ -1920,9 +1932,10 @@
         var bytes = new Uint8Array(buf);
         return readText(file, bytes).then(function (text) {
           var c = classify(file.name, text), id = db.ref('inbox').push().key;
-          return sha(bytes).then(function (hx) {
-            return putChunks('inchunks/' + id, bytes, label).then(function (n) {
-              return db.ref('inbox/' + id).set({ name: file.name, size: file.size, type: file.type || '', chunks: n, sha: hx, who: me(), at: firebase.database.ServerValue.TIMESTAMP,
+          return Promise.all([sha(bytes), shrink(bytes)]).then(function (rr) {
+            var hx = rr[0], d = rr[1] || bytes;
+            return putChunks('inchunks/' + id, d, label).then(function (n) {
+              return db.ref('inbox/' + id).set({ name: file.name, size: file.size, stored: d.length, z: rr[1] ? 1 : null, type: file.type || '', chunks: n, sha: hx, who: me(), at: firebase.database.ServerValue.TIMESTAMP,
                 status: c.status, folder: c.folder || '', reason: c.reason, cands: c.top.map(function (x) { return x.id; }).join(',') });
             });
           });
@@ -1984,7 +1997,7 @@
       }).then(function () { i++; return copy(); });
     }
     return copy().then(function () {
-      return db.ref('library/files/' + nid).set({ name: x.name, size: x.size || 0, stored: x.size || 0, type: x.type || '', chunks: n, sha: x.sha || '', folder: fid,
+      return db.ref('library/files/' + nid).set({ name: x.name, size: x.size || 0, stored: x.stored || x.size || 0, z: x.z || null, type: x.type || '', chunks: n, sha: x.sha || '', folder: fid,
         at: x.at || firebase.database.ServerValue.TIMESTAMP, from: x.who || '' });
     }).then(function () { var up = {}; up['inbox/' + id] = null; up['inchunks/' + id] = null; return db.ref().update(up); });
   }

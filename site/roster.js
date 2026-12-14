@@ -844,5 +844,5 @@
     }), student, skipped };
   }
 
-  window.Roster = { read, analyze, normRoom, EXTS };
+  window.Roster = { read, analyze, normRoom, EXTS, inflate };
 })();
