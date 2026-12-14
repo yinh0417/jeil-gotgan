@@ -928,9 +928,9 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   });
   // 마우스가 있는 화면에서는 폴더 띠의 이름 위에 올리기만 해도 그 폴더로 바뀐다 (스치는 것은 무시)
   var popHover;
-  document.addEventListener('mouseover', function (ev) {
+  document.addEventListener('pointerover', function (ev) {
     var t = ev.target.closest && ev.target.closest('.pstrip [data-pgo]'); clearTimeout(popHover);
-    if (!t || !matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    if (!t || ev.pointerType === 'touch') return;
     popHover = setTimeout(function () { popGo(t.getAttribute('data-pgo')); }, 120);
   });
   document.addEventListener('keydown', function (ev) {
