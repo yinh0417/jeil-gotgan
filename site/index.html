@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="author" content="이동규">
+<meta name="description" content="천안제일고등학교 교직원 자료실 · 2026. 12. 만든이 이동규">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="제일곳간">
@@ -471,6 +473,14 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   .gate-warn .i { flex:none; width:18px; height:18px; margin-top:2px; fill:none; stroke:#9a6a12; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .gate-warn p { margin:0; }
 
+  /* 만든이: 평소엔 안 보이고, 마우스로 끌어 고르면 보임 */
+  .credit { margin:0; padding:16px; text-align:center; font-size:13px; color:transparent; -webkit-user-select:text; user-select:text; }
+  .credit::selection { color:#2f3a2c; background:rgba(255,255,255,.85); }
+  .gate { position:relative; padding-bottom:56px; }
+  .gate .credit { position:absolute; left:0; right:0; bottom:8px; padding:8px 16px; }
+  #app > .credit { padding:4px 16px 20px; }
+  @media print { .credit { display:none; } }
+
 </style>
 </head>
 <body>
@@ -497,6 +507,7 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
       <p class="note">한 번 설치하면 바탕화면 아이콘으로 바로 열립니다</p>
     </div>
   </div>
+  <p class="credit">2026. 12. 만든이 이동규</p>
 </section>
 
 <!-- 2. 이름 고르기 -->
@@ -571,6 +582,7 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
     <div id="lib"></div>
     </div>
   </main>
+  <p class="credit">2026. 12. 만든이 이동규</p>
 </section>
 
 <div id="prog" class="hidden"><span id="prog-text"></span><div class="bar"><i id="prog-bar"></i></div></div>
