@@ -473,6 +473,15 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   .gate-warn .i { flex:none; width:18px; height:18px; margin-top:2px; fill:none; stroke:#9a6a12; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .gate-warn p { margin:0; }
 
+  /* 휴대폰·좁은 창: 단추가 둘 이상이면 아래 줄로 내려 파일 이름이 한 글자씩 늘어지지 않게 */
+  @media (max-width:700px) {
+    .file:not(.box-file):has(button + button) { flex-wrap:wrap; row-gap:8px; }
+    .file:not(.box-file):has(button + button)::after { content:''; order:1; flex-basis:100%; }
+    .file:not(.box-file):has(button + button) > button { order:2; }
+    .file:not(.box-file):has(button + button) > .nm + button { margin-left:auto; }
+    .box-file .nm { flex:1 1 calc(100% - 96px); }
+  }
+
   /* 만든이: 평소엔 안 보이고, 마우스로 끌어 고르면 보임 */
   .credit { margin:0; padding:16px; text-align:center; font-size:13px; color:transparent; -webkit-user-select:text; user-select:text; }
   .credit::selection { color:#2f3a2c; background:rgba(255,255,255,.85); }
