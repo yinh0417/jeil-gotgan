@@ -39,6 +39,7 @@
   #msg { margin-top:16px; padding:12px 16px; border-radius:8px; font-size:16px; font-weight:500; display:none; }
   .ok { background:#e9f2ec; color:var(--roof-ink); }
   .bad { background:#fbeeec; color:var(--bad); }
+  .sec { margin:28px 0 4px; padding-top:20px; border-top:1px solid rgba(0,0,0,.08); font-size:18px; font-weight:600; }
   .note { margin-top:24px; font-size:15px; color:var(--muted); }
 </style>
 </head>
@@ -46,36 +47,48 @@
 <header><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간</header>
 <main>
   <h1>입장 코드 바꾸기</h1>
-  <p class="lead">교무운영부 관리자용 · 교직원이 제일곳간에 들어올 때 쓰는 6자리 번호</p>
+  <p class="lead">교무운영부 관리자용 · 교직원 입장 코드(숫자 6~8자리)와 관리자 코드(숫자 4~8자리)를 바꿉니다. 바꿀 쪽만 채우면 됩니다.</p>
   <div class="card">
-    <label for="adm">관리자 코드 (교무운영부만 아는 번호)</label>
-    <div class="row"><input id="adm" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+    <label for="adm">지금 관리자 코드 (교무운영부만 아는 번호)</label>
+    <div class="row"><input id="adm" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="지금 관리자 코드" autocomplete="off">
       <button class="sub peekBtn" type="button" data-for="adm">보기</button></div>
     <p class="echo" id="adm-echo"></p>
 
+    <h2 class="sec">교직원 입장 코드 바꾸기</h2>
     <label for="cur">지금 쓰는 교직원 입장 코드</label>
-    <div class="row"><input id="cur" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+    <div class="row"><input id="cur" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="지금 번호" autocomplete="off">
       <button class="sub peekBtn" type="button" data-for="cur">보기</button></div>
     <p class="echo" id="cur-echo"></p>
 
     <label for="new1">새 입장 코드</label>
-    <div class="row"><input id="new1" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+    <div class="row"><input id="new1" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="숫자 8자리 권장" autocomplete="off">
       <button class="sub peekBtn" type="button" data-for="new1">보기</button></div>
     <p class="echo" id="new1-echo"></p>
 
     <label for="new2">새 입장 코드 한 번 더</label>
-    <div class="row"><input id="new2" class="code" type="text" inputmode="numeric" maxlength="6" placeholder="6자리" autocomplete="off">
+    <div class="row"><input id="new2" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="한 번 더" autocomplete="off">
       <button class="sub peekBtn" type="button" data-for="new2">보기</button></div>
     <p class="echo" id="new2-echo"></p>
 
-    <button id="go">입장 코드 바꾸기</button>
+    <h2 class="sec">관리자 코드 바꾸기</h2>
+    <label for="na1">새 관리자 코드</label>
+    <div class="row"><input id="na1" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="숫자 4~8자리" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="na1">보기</button></div>
+    <p class="echo" id="na1-echo"></p>
+
+    <label for="na2">새 관리자 코드 한 번 더</label>
+    <div class="row"><input id="na2" class="code" type="text" inputmode="numeric" maxlength="8" placeholder="한 번 더" autocomplete="off">
+      <button class="sub peekBtn" type="button" data-for="na2">보기</button></div>
+    <p class="echo" id="na2-echo"></p>
+
+    <button id="go">바꾸기</button>
     <div id="msg"></div>
   </div>
 
   <p class="note">
     · 바꾸면 그동안 들어와 있던 모든 기기가 다음에 열 때 새 번호를 넣어야 합니다.<br>
     · 새 번호는 이음 메시지로 교직원에게 알려 주세요. 학년도가 바뀔 때, 번호가 밖으로 새었다고 의심될 때 바꿉니다.<br>
-    · 111111, 123456처럼 쉬운 번호는 막아 둡니다.<br>
+    · 111111, 1234처럼 쉬운 번호는 막아 둡니다. 관리자 코드가 바뀌면 관리자 모드에도 새 번호로 들어갑니다.<br>
     · 관리자 코드가 맞아야만 바꿀 수 있습니다. 교직원은 입장 코드를 정하거나 바꿀 수 없습니다.<br>
     · 지금 번호를 잊어버렸다면 Firebase 콘솔(Authentication → 사용자)에서 비밀번호를 다시 정합니다.
   </p>
@@ -92,10 +105,13 @@
 
   function show(state, text) { var m = $('msg'); m.className = state; m.textContent = text; m.style.display = 'block'; }
 
-  // 숫자만 6자리, 숫자 보기
-  ['adm', 'cur', 'new1', 'new2'].forEach(function (id) {
+  // 코드 → 로그인 비밀번호 (Firebase는 6자 이상만 받아서, 6자리보다 짧은 코드는 앞에 글자를 붙인다. index.html과 같게)
+  function codePw(c) { return c.length < 6 ? 'gotgan-' + c : c; }
+  var IDS = ['adm', 'cur', 'new1', 'new2', 'na1', 'na2'];
+  // 숫자만 8자리까지, 숫자 보기
+  IDS.forEach(function (id) {
     $(id).addEventListener('input', function () {
-      $(id).value = $(id).value.replace(/\D/g, '').slice(0, 6);
+      $(id).value = $(id).value.replace(/\D/g, '').slice(0, 8);
       echo(id);
     });
   });
@@ -110,9 +126,9 @@
   });
 
   function weak(c) {
-    if (/^(\d)\1{5}$/.test(c)) return true;                       // 111111
-    if ('0123456789012345'.indexOf(c) >= 0) return true;           // 123456, 345678
-    if ('9876543210987654'.indexOf(c) >= 0) return true;           // 654321
+    if (/^(\d)\1+$/.test(c)) return true;                          // 111111, 0000
+    if ('01234567890123456789'.indexOf(c) >= 0) return true;       // 123456, 1234
+    if ('98765432109876543210'.indexOf(c) >= 0) return true;       // 654321
     return false;
   }
 
@@ -122,38 +138,54 @@
   var auth = app.auth();
 
   $('go').onclick = function () {
-    var adm = $('adm').value, cur = $('cur').value, n1 = $('new1').value, n2 = $('new2').value;
-    if (!/^\d{6}$/.test(adm)) return show('bad', '관리자 코드 6자리를 넣어 주세요.');
-    if (n1 === adm) return show('bad', '교직원 입장 코드는 관리자 코드와 달라야 합니다.');
-    if (!/^\d{6}$/.test(cur)) return show('bad', '지금 쓰는 입장 코드 6자리를 넣어 주세요.');
-    if (!/^\d{6}$/.test(n1)) return show('bad', '새 입장 코드 6자리를 넣어 주세요.');
-    if (n1 !== n2) return show('bad', '새 입장 코드 두 칸이 서로 다릅니다.');
-    if (n1 === cur) return show('bad', '새 번호가 지금 번호와 같습니다.');
-    if (weak(n1)) return show('bad', '너무 쉬운 번호입니다. 다른 번호를 골라 주세요.');
+    var adm = $('adm').value, cur = $('cur').value, n1 = $('new1').value, n2 = $('new2').value, a1 = $('na1').value, a2 = $('na2').value;
+    var doStaff = !!(cur || n1 || n2), doAdmin = !!(a1 || a2);
+    if (!/^\d{4,8}$/.test(adm)) return show('bad', '지금 관리자 코드를 넣어 주세요.');
+    if (!doStaff && !doAdmin) return show('bad', '바꿀 코드(교직원 입장 코드나 관리자 코드)를 채워 주세요.');
+    if (doStaff) {
+      if (!/^\d{6,8}$/.test(cur)) return show('bad', '지금 쓰는 입장 코드를 넣어 주세요.');
+      if (!/^\d{6,8}$/.test(n1)) return show('bad', '새 입장 코드는 숫자 6~8자리로 넣어 주세요.');
+      if (n1 !== n2) return show('bad', '새 입장 코드 두 칸이 서로 다릅니다.');
+      if (n1 === cur) return show('bad', '새 입장 코드가 지금 번호와 같습니다.');
+      if (weak(n1)) return show('bad', '너무 쉬운 입장 코드입니다. 다른 번호를 골라 주세요.');
+      if (n1 === adm || n1 === a1) return show('bad', '교직원 입장 코드는 관리자 코드와 달라야 합니다.');
+    }
+    if (doAdmin) {
+      if (!/^\d{4,8}$/.test(a1)) return show('bad', '새 관리자 코드는 숫자 4~8자리로 넣어 주세요.');
+      if (a1 !== a2) return show('bad', '새 관리자 코드 두 칸이 서로 다릅니다.');
+      if (a1 === adm) return show('bad', '새 관리자 코드가 지금 번호와 같습니다.');
+      if (weak(a1)) return show('bad', '너무 쉬운 관리자 코드입니다. 다른 번호를 골라 주세요.');
+      if (a1 === cur) return show('bad', '관리자 코드는 교직원 입장 코드와 달라야 합니다.');
+    }
 
     $('go').disabled = true;
     show('ok', '관리자 코드 확인 중...');
-    var step = 'admin';
-    auth.signInWithEmailAndPassword(ADMIN_EMAIL, adm).then(function () {
+    var step = 'admin', did = [];
+    auth.signInWithEmailAndPassword(ADMIN_EMAIL, codePw(adm)).then(function (c) {
+      if (!doAdmin) return;
+      step = 'adminNew';
+      return c.user.updatePassword(codePw(a1)).then(function () { did.push('관리자 코드'); });
+    }).then(function () {
       return auth.signOut();
     }).then(function () {
+      if (!doStaff) return;
       step = 'staff';
       show('ok', '바꾸는 중...');
-      return auth.signInWithEmailAndPassword(STAFF_EMAIL, cur);
-    }).then(function (c) {
-      return c.user.updatePassword(n1);
+      return auth.signInWithEmailAndPassword(STAFF_EMAIL, codePw(cur)).then(function (c) { return c.user.updatePassword(codePw(n1)); })
+        .then(function () { did.push('교직원 입장 코드'); });
     }).then(function () {
-      show('ok', '입장 코드를 바꿨습니다. 이제 새 번호로 들어올 수 있습니다. 교직원에게 새 번호를 알려 주세요.');
-      ['adm', 'cur', 'new1', 'new2'].forEach(function (id) { $(id).value = ''; echo(id); });
+      show('ok', did.join('와 ') + '를 바꿨습니다. 이제 새 번호로 들어올 수 있습니다.' + (doStaff ? ' 교직원에게 새 입장 코드를 알려 주세요.' : ''));
+      IDS.forEach(function (id) { $(id).value = ''; echo(id); });
       return auth.signOut();
     }).catch(function (e) {
       var c = (e && e.code) || '';
       auth.signOut();
+      var pre = did.length ? did.join('와 ') + '는 바꿨지만, ' : '';
       if (c.indexOf('invalid-credential') >= 0 || c.indexOf('wrong-password') >= 0 || c.indexOf('user-not-found') >= 0)
-        show('bad', step === 'admin' ? '관리자 코드가 맞지 않습니다. (관리자 계정을 아직 만들지 않았다면 Firebase 콘솔에서 먼저 만드세요.)' : '지금 쓰는 교직원 입장 코드가 맞지 않습니다.');
-      else if (c.indexOf('too-many-requests') >= 0) show('bad', '여러 번 틀려서 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.');
-      else if (c.indexOf('network') >= 0) show('bad', '인터넷 연결이 안 됩니다.');
-      else show('bad', '바꾸지 못했습니다: ' + ((e && e.message) || e));
+        show('bad', pre + (step === 'admin' ? '관리자 코드가 맞지 않습니다.' : '지금 쓰는 교직원 입장 코드가 맞지 않습니다.'));
+      else if (c.indexOf('too-many-requests') >= 0) show('bad', pre + '여러 번 틀려서 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.');
+      else if (c.indexOf('network') >= 0) show('bad', pre + '인터넷 연결이 안 됩니다.');
+      else show('bad', pre + '바꾸지 못했습니다: ' + ((e && e.message) || e));
     }).then(function () { $('go').disabled = false; });
   };
 })();
