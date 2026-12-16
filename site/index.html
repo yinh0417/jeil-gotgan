@@ -81,8 +81,10 @@
   .names button:hover { background:var(--raised); }
 
   /* 앱 머리 */
-  header.top { position:sticky; top:0; z-index:5; height:60px; background:var(--card); border-bottom:1px solid var(--hair); padding:0 16px; display:flex; align-items:center; gap:8px; }
-  header.top h1 { margin:0; font-size:19px; font-weight:600; flex:1; display:flex; align-items:center; gap:8px; min-width:0; }
+  header.top { position:sticky; top:0; z-index:5; min-height:60px; background:var(--card); border-bottom:1px solid var(--hair); padding:8px 16px; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; }
+  header.top > *, header.top h1 > *, header.top button { white-space:nowrap; flex-shrink:0; }
+  header.top .hd-r { display:flex; align-items:center; gap:8px; margin-left:auto; }
+  header.top h1 { margin:0; font-size:19px; font-weight:600; flex:1 0 auto; display:flex; align-items:center; gap:8px; min-width:0; }
   header.top h1 img { width:28px; height:28px; border-radius:7px; }
   header.top .who { font-size:16px; color:var(--ink-2); }
   header.top button { background:transparent; color:var(--ink-2); height:40px; padding:0 12px; font-size:16px; border-color:var(--hair-strong); }
@@ -143,7 +145,7 @@
   .note { color:var(--muted); font-size:16px; }
 
   /* 탭 */
-  nav.tabs { position:sticky; top:60px; z-index:4; background:var(--card); border-bottom:1px solid var(--hair); display:flex; justify-content:center; gap:4px; padding:6px 8px; }
+  nav.tabs { position:sticky; top:var(--hd,60px); z-index:4; background:var(--card); border-bottom:1px solid var(--hair); display:flex; justify-content:center; gap:4px; padding:6px 8px; }
   nav.tabs button { background:transparent; color:var(--muted); border:0; border-radius:8px; height:40px; padding:0 16px; font-size:17px; }
   nav.tabs button:hover { background:var(--raised); color:var(--ink); }
   nav.tabs button.on { color:var(--ink); font-weight:600; background:var(--raised); }
@@ -299,7 +301,7 @@
   /* 휴대폰: 글자는 크게 두고, 여백과 단추 옆 여유만 줄여 한 줄에 더 들어가게 */
   @media (max-width: 520px) {
     body { font-size:17px; }
-    header.top { padding:0 12px; gap:4px; }
+    header.top { padding:8px 12px; gap:6px 4px; }
     header.top h1 { font-size:18px; }
     header.top .who { font-size:15px; }
     header.top h1 img { display:none; }
@@ -406,7 +408,7 @@ html[data-g="on"] :is(header.top, nav.tabs, .tile, .sbar input, .admin-bar, .fol
   html[data-g="on"]:not(.lite) :is(.tile, header.top, .sbar input) { backdrop-filter:url(#lg-bend) blur(18px) saturate(180%); }
 }
 html[data-g="on"] header.top { background:rgba(255,255,255,.38); border-width:0 0 1px; border-radius:0; }
-html[data-g="on"] nav.tabs { width:fit-content; max-width:calc(100% - 16px); margin:10px auto 0; top:66px; padding:4px; border-radius:999px; background:rgba(255,255,255,.36); }
+html[data-g="on"] nav.tabs { width:fit-content; max-width:calc(100% - 16px); margin:10px auto 0; top:calc(var(--hd,60px) + 6px); padding:4px; border-radius:999px; background:rgba(255,255,255,.36); }
 html[data-g="on"] nav.tabs button { background:transparent !important; box-shadow:none !important; color:#33413a !important; height:38px; }
 html[data-g="on"] nav.tabs button.on { background:rgba(255,255,255,.85) !important; color:var(--ink) !important; box-shadow:0 1px 0 #fff inset, 0 4px 12px rgba(18,38,28,.14) !important; }
 html[data-g="on"] .tile { border-radius:22px; position:relative; overflow:hidden; transition:transform .18s var(--ease), background-color .18s var(--ease); }
@@ -552,10 +554,11 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
 <section id="app" class="hidden">
   <header class="top">
     <h1><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간<span id="admin-badge" class="badge-admin hidden">관리자</span><span id="vseg" class="vseg" role="group" aria-label="보기"><button type="button" data-view="strip">보기 1</button><button type="button" data-view="tiles">보기 2</button></span></h1>
+    <div class="hd-r">
     <span class="who" id="who"></span>
     <button id="install-top" class="hidden" type="button" title="이 컴퓨터에 제일곳간 앱 설치">앱 설치</button>
     <button id="menu-admin" type="button" title="관리자 코드로 들어가기">관리자</button>
-    <button id="menu-out" type="button">나가기</button>
+    <button id="menu-out" type="button">나가기</button></div>
   </header>
   <nav class="tabs">
     <button type="button" data-tab="lib" class="on">자료실</button>
@@ -1001,6 +1004,7 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-ftoggle]')) { S.stripOpen = !S.stripOpen; render(); } });
   $('vseg').addEventListener('click', function (ev) { var b = ev.target.closest('[data-view]'); if (b) setView(b.getAttribute('data-view')); });
   syncView();
+  if (window.ResizeObserver) new ResizeObserver(function (e) { document.documentElement.style.setProperty('--hd', Math.round(e[0].target.getBoundingClientRect().height) + 'px'); }).observe(document.querySelector('header.top'));
   function popup(folders, cur, page) {
     var n = folders.length, i = 0; folders.forEach(function (f, k) { if (f.id === cur) i = k; });
     var prev = folders[(i - 1 + n) % n], next = folders[(i + 1) % n], name = h(S.folders[cur].name);
