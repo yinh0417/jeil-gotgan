@@ -800,12 +800,10 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   function setGateMode(admin) {
     S.gateAdmin = admin;
     $('gate-sub').textContent = admin ? '관리자 코드로 들어갑니다' : '천안제일고등학교 교직원 자료실';
-    $('code').placeholder = admin ? '관리자 코드' : '입장 코드 8자리';
+    $('code').placeholder = admin ? '관리자 코드 6자리' : '입장 코드 8자리';
     $('gate-switch').textContent = admin ? '교직원 입장 코드로 들어가기' : '관리자 코드로 들어가기';
     $('gate-msg').textContent = ''; $('code').value = ''; echo();
   }
-  // 코드 → 로그인 비밀번호 (Firebase는 6자 이상만 받아서, 6자리보다 짧은 코드는 앞에 글자를 붙인다. code.html과 같게)
-  function codePw(c) { return c.length < 6 ? 'gotgan-' + c : c; }
   function echo() { $('echo').textContent = $('code').classList.contains('peek') && $('code').value ? '입력한 숫자: ' + $('code').value : ''; }
   $('code').addEventListener('input', function () { $('code').value = $('code').value.replace(/\D/g, '').slice(0, 8); echo(); });
   $('code').addEventListener('keydown', function (ev) { if (ev.key === 'Enter') $('enter').click(); });
@@ -813,9 +811,9 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   $('gate-switch').onclick = function () { setGateMode(!S.gateAdmin); };
   $('enter').onclick = function () {
     var c = $('code').value;
-    if (S.gateAdmin ? !/^\d{4,8}$/.test(c) : !/^\d{6,8}$/.test(c)) { $('gate-msg').textContent = S.gateAdmin ? '관리자 코드 숫자를 넣어 주세요.' : '입장 코드 숫자 8자리를 넣어 주세요.'; return; }
+    if (S.gateAdmin ? !/^\d{6}$/.test(c) : !/^\d{6,8}$/.test(c)) { $('gate-msg').textContent = S.gateAdmin ? '관리자 코드 숫자 6자리를 넣어 주세요.' : '입장 코드 숫자 8자리를 넣어 주세요.'; return; }
     $('enter').disabled = true; $('gate-msg').textContent = '';
-    auth.signInWithEmailAndPassword(S.gateAdmin ? ADMIN : STAFF, codePw(c)).then(function () { $('code').value = ''; echo(); }).catch(function (e) {
+    auth.signInWithEmailAndPassword(S.gateAdmin ? ADMIN : STAFF, c).then(function () { $('code').value = ''; echo(); }).catch(function (e) {
       var k = String(e.code || '');
       $('gate-msg').textContent = /invalid-credential|wrong-password|user-not-found/.test(k) ? (S.gateAdmin ? '관리자 코드가 맞지 않습니다.' : '입장 코드가 맞지 않습니다. 교무운영부에서 안내한 번호를 넣어 주세요.')
         : /too-many/.test(k) ? '여러 번 틀려서 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.' : /network/.test(k) ? '인터넷 연결이 안 됩니다.' : '들어가지 못했습니다: ' + fail(e);
@@ -912,10 +910,10 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   $('menu-out').onclick = function () { auth.signOut(); };
   $('menu-admin').onclick = function () {
     if (S.admin) { auth.signOut(); return; }
-    modal({ title: '관리자 모드', text: '교무운영부 관리자 코드를 넣어 주세요.', fields: [{ id: 'c', label: '관리자 코드', type: 'secret', numeric: true, max: 8 }], ok: '들어가기',
+    modal({ title: '관리자 모드', text: '교무운영부 관리자 코드를 넣어 주세요.', fields: [{ id: 'c', label: '관리자 코드', type: 'secret', numeric: true, max: 6 }], ok: '들어가기',
       check: function (v) {
-        if (!/^\d{4,8}$/.test(v.c)) return '관리자 코드 숫자를 넣어 주세요.';
-        return auth.signInWithEmailAndPassword(ADMIN, codePw(v.c)).then(function () { return ''; }, function (e) { return /invalid-credential|wrong-password/.test(String(e.code)) ? '관리자 코드가 맞지 않습니다.' : '들어가지 못했습니다: ' + fail(e); });
+        if (!/^\d{6}$/.test(v.c)) return '관리자 코드 숫자 6자리를 넣어 주세요.';
+        return auth.signInWithEmailAndPassword(ADMIN, v.c).then(function () { return ''; }, function (e) { return /invalid-credential|wrong-password/.test(String(e.code)) ? '관리자 코드가 맞지 않습니다.' : '들어가지 못했습니다: ' + fail(e); });
       } });
   };
   $('q').addEventListener('input', function () { S.q = $('q').value.trim(); if (S.q && (S.tab || 'lib') !== 'lib') setTab('lib'); else render(); });
