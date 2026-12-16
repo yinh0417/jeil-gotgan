@@ -438,12 +438,12 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   .fpop .pcard { position:relative; z-index:2; width:min(760px,100%); height:min(680px,100%); max-height:100%; overflow:auto; overscroll-behavior:contain; border-radius:28px; outline:none;
     background:rgba(255,255,255,.80); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
     border:1px solid rgba(255,255,255,.85); box-shadow:0 1px 0 #fff inset, 0 30px 80px rgba(18,38,28,.30), 0 4px 12px rgba(18,38,28,.10); }
-  .fpop .fpage { background:transparent !important; border:0 !important; border-radius:0; overflow:visible; }
-  .fpop .fpage-hd { position:sticky; top:0; z-index:1; min-height:68px; padding:10px 20px 10px 10px; border-radius:0 !important; border:0 !important; border-bottom:1px solid rgba(31,30,28,.08) !important; box-shadow:none !important;
+  :is(.fpop, .sview) .fpage { background:transparent !important; border:0 !important; border-radius:0; overflow:visible; }
+  :is(.fpop, .sview) .fpage-hd { position:sticky; top:0; z-index:1; min-height:68px; padding:10px 20px 10px 10px; border-radius:0 !important; border:0 !important; border-bottom:1px solid rgba(31,30,28,.08) !important; box-shadow:none !important;
     background:rgba(255,255,255,.72) !important; -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); }
-  .fpop .fpage-hd h2 { font-size:22px; }
-  .fpop .fpage .tools { padding:12px 20px 4px; }
-  .fpop .file { padding:10px 20px; }
+  :is(.fpop, .sview) .fpage-hd h2 { font-size:22px; }
+  :is(.fpop, .sview) .fpage .tools { padding:12px 20px 4px; }
+  :is(.fpop, .sview) .file { padding:10px 20px; }
   .fpop .pnav { position:absolute; z-index:3; top:50%; width:56px; height:56px; margin-top:-36px; padding:0; border-radius:50% !important; color:var(--ink) !important;
     background:rgba(255,255,255,.72) !important; border:1px solid rgba(255,255,255,.9) !important; -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px);
     box-shadow:0 1px 0 #fff inset, 0 8px 24px rgba(18,38,28,.18) !important; }
@@ -455,19 +455,36 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   /* B: 넓은 창 + 위쪽 폴더 띠 */
   .fpop.b { flex-direction:column; gap:12px; padding:16px 88px 72px; }
   .fpop.b .pcard { width:min(1040px,100%); flex:1 1 auto; height:auto; max-height:860px; }
-  .fpop.b .pstrip { flex:none; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; max-width:min(1040px,100%); padding:6px; border-radius:24px;
+  :is(.fpop.b, .sview) .pstrip { flex:none; display:flex; flex-wrap:wrap; justify-content:center; gap:4px; max-width:min(1040px,100%); padding:6px; border-radius:24px;
     background:rgba(255,255,255,.5); -webkit-backdrop-filter:blur(20px); backdrop-filter:blur(20px); box-shadow:0 1px 0 #fff inset, 0 6px 18px rgba(18,38,28,.14); }
-  .fpop.b .pstrip::-webkit-scrollbar { display:none; }
-  .fpop.b .chip { flex:none; height:36px; padding:0 14px; border-radius:999px !important; font-size:15px; white-space:nowrap; color:#33413a !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
-  .fpop.b .chip:hover { background:rgba(255,255,255,.6) !important; }
-  .fpop.b .chip.on { background:#fff !important; color:var(--ink) !important; font-weight:600; box-shadow:0 1px 0 #fff inset, 0 3px 10px rgba(18,38,28,.14) !important; }
+  :is(.fpop.b, .sview) .pstrip::-webkit-scrollbar { display:none; }
+  :is(.fpop.b, .sview) .chip { flex:none; height:36px; padding:0 14px; border-radius:999px !important; font-size:15px; white-space:nowrap; color:#33413a !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+  :is(.fpop.b, .sview) .chip:hover { background:rgba(255,255,255,.6) !important; }
+  :is(.fpop.b, .sview) .chip.on { background:#fff !important; color:var(--ink) !important; font-weight:600; box-shadow:0 1px 0 #fff inset, 0 3px 10px rgba(18,38,28,.14) !important; }
+  /* 보기 1: 첫 화면 위쪽 폴더 띠 + 바로 아래 폴더 내용 */
+  .sview { display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .sview .pcard { width:min(1040px,100%); border-radius:28px; overflow:hidden; background:rgba(255,255,255,.80); -webkit-backdrop-filter:blur(30px) saturate(180%); backdrop-filter:blur(30px) saturate(180%);
+    border:1px solid rgba(255,255,255,.85); box-shadow:0 1px 0 #fff inset, 0 18px 48px rgba(18,38,28,.18), 0 4px 12px rgba(18,38,28,.08); }
+  .sview .fpage-hd { position:static; padding-left:20px; }
+  .sview .back { display:none; }
+  .sview .pcard.closed .fpage-hd { border-bottom:0 !important; }
+  .sview .pcard.closed :is(.tools, .flist) { display:none; }
+  .sview .fpage-hd .cnt { margin-left:auto; }
+  .sview .ftoggle { flex:none; margin-left:12px; height:40px; padding:0 16px; gap:6px; }
+  .sview .ftoggle svg { width:18px; height:18px; transform:rotate(90deg); transition:transform .18s var(--ease); }
+  .sview .ftoggle[aria-expanded="true"] svg { transform:rotate(-90deg); }
+  .sview .chip .cdot { display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--bad); vertical-align:middle; }
+  .vseg { display:inline-flex; gap:2px; margin-left:6px; padding:3px; border-radius:999px; background:rgba(255,255,255,.5); box-shadow:0 1px 0 #fff inset, 0 2px 8px rgba(18,38,28,.10); }
+  header.top .vseg button { height:30px; padding:0 12px; border:0 !important; border-radius:999px !important; font-size:14px; font-weight:500; color:#33413a !important; background:transparent !important; box-shadow:none !important; }
+  header.top .vseg button[aria-pressed="true"] { background:#fff !important; color:var(--ink) !important; font-weight:600; box-shadow:0 2px 8px rgba(18,38,28,.14) !important; }
   @media (max-width:700px) {
     .fpop, .fpop.b { padding:12px 10px 84px; }
+    header.top .vseg button { padding:0 9px; font-size:13px; }
     .fpop .pcard { border-radius:24px; }
     .fpop .pnav { top:auto; bottom:14px; margin-top:0; width:52px; height:52px; } .fpop .pnav.l { left:14px; } .fpop .pnav.r { right:14px; }
     .fpop .pcount { bottom:26px; max-width:calc(100% - 150px); overflow:hidden; text-overflow:ellipsis; }
-    .fpop.b .pstrip { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; scrollbar-width:none; max-width:100%; border-radius:999px; -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent); mask-image:linear-gradient(90deg,#000 85%,transparent); }
-    .fpop .fpage-hd h2 { font-size:20px; } .fpop .file { padding:10px 14px; }
+    :is(.fpop.b, .sview) .pstrip { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; scrollbar-width:none; max-width:100%; border-radius:999px; -webkit-mask-image:linear-gradient(90deg,#000 85%,transparent); mask-image:linear-gradient(90deg,#000 85%,transparent); }
+    :is(.fpop, .sview) .fpage-hd h2 { font-size:20px; } :is(.fpop, .sview) .file { padding:10px 14px; }
   }
 
   .gate-warn { display:flex; gap:10px; align-items:flex-start; margin:16px 0 4px; padding:12px 14px; text-align:left; border-radius:16px;
@@ -534,7 +551,7 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
 <!-- 3. 앱 -->
 <section id="app" class="hidden">
   <header class="top">
-    <h1><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간<span id="admin-badge" class="badge-admin hidden">관리자</span></h1>
+    <h1><img src="icon-192.png?v=2" alt="" width="28" height="28">제일곳간<span id="admin-badge" class="badge-admin hidden">관리자</span><span id="vseg" class="vseg" role="group" aria-label="보기"><button type="button" data-view="strip">보기 1</button><button type="button" data-view="tiles">보기 2</button></span></h1>
     <span class="who" id="who"></span>
     <button id="install-top" class="hidden" type="button" title="이 컴퓨터에 제일곳간 앱 설치">앱 설치</button>
     <button id="menu-admin" type="button" title="관리자 코드로 들어가기">관리자</button>
@@ -970,6 +987,20 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   if (document.fonts) { document.fonts.ready.then(fitTiles); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fitTiles); }
   // ---- 폴더 팝업: 누르면 화면 가운데에 크게 열리고, 그 상태에서 좌우로 다른 폴더로 넘어간다 ----
   var POP = true;
+  // 보기 1(strip): 위쪽 폴더 띠 + 아래 폴더 내용 / 보기 2(tiles): 큰 폴더 단추
+  var VIEW_KEY = 'gotgan-view';
+  S.view = localStorage.getItem(VIEW_KEY) === 'tiles' ? 'tiles' : 'strip';
+  function syncView() {
+    Array.prototype.forEach.call($('vseg').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === S.view)); });
+  }
+  function setView(v) {
+    if (v === S.view) return;
+    S.view = v; localStorage.setItem(VIEW_KEY, v); S.cur = null; S.q = ''; $('q').value = '';
+    syncView(); if ((S.tab || 'lib') !== 'lib') setTab('lib'); else render();
+  }
+  document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('[data-ftoggle]')) { S.stripOpen = !S.stripOpen; render(); } });
+  $('vseg').addEventListener('click', function (ev) { var b = ev.target.closest('[data-view]'); if (b) setView(b.getAttribute('data-view')); });
+  syncView();
   function popup(folders, cur, page) {
     var n = folders.length, i = 0; folders.forEach(function (f, k) { if (f.id === cur) i = k; });
     var prev = folders[(i - 1 + n) % n], next = folders[(i + 1) % n], name = h(S.folders[cur].name);
@@ -986,11 +1017,11 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
     S.popAnim = { dir: dir }; S.cur = id; render();
   }
   function popAfter() {
-    var box = document.querySelector('.fpop'), a = S.popAnim; S.popAnim = null;
+    var box = document.querySelector('.fpop, .sview'), a = S.popAnim; S.popAnim = null;
     if (!box) return;
     var card = box.querySelector('.pcard'), on = box.querySelector('.chip.on');
     if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
-    if (a && card && !document.activeElement.closest('.fpop')) card.focus({ preventScroll: true });
+    if (a && card && box.classList.contains('fpop') && !document.activeElement.closest('.fpop')) card.focus({ preventScroll: true });
     if (!a || !card.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var ease = 'cubic-bezier(.22,1,.36,1)';
     if (a.open) {
@@ -1086,24 +1117,34 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
           (list.some(function (x) { return isNew(x.at); }) ? '<span class="newtag">새<i> 자료</i></span>' : '') + '</button>';
       }).join('') + '</div>';
     }
-    function page() {
+    function page(extra) {
       var f = S.folders[cur], list = files.filter(function (x) { return x.folder === cur; });
       var tools = S.admin ? '<div class="tools"><button type="button" data-up="' + cur + '">파일 올리기</button><button type="button" class="sub" data-uplock="' + cur + '">' + ico('lock') + '잠긴 파일 올리기</button>' +
         '<button type="button" class="sub" data-updrive="' + cur + '">' + ico('cloud') + '드라이브 링크</button><button type="button" class="sub" data-ren="' + cur + '">이름 바꾸기</button>' +
         (list.length ? '' : '<button type="button" class="sub" data-delfolder="' + cur + '">폴더 지우기</button>') + '</div>' : '';
-      return '<div class="fpage"><div class="fpage-hd"><button type="button" class="ghost back" data-back>' + ico('arrow') + '전체 폴더</button><h2>' + h(f.name) + '</h2><span class="cnt">' + list.length + '개</span></div>' + tools +
+      return '<div class="fpage"><div class="fpage-hd"><button type="button" class="ghost back" data-back>' + ico('arrow') + '전체 폴더</button><h2>' + h(f.name) + '</h2><span class="cnt">' + list.length + '개</span>' + (extra || '') + '</div>' + tools +
         '<div class="flist">' + pkAll('lib', list) + (list.map(function (x) { return fileRow(x); }).join('') || '<div class="empty">아직 파일이 없습니다.</div>') + '</div></div>';
     }
+    function sview() {
+      var name = h(S.folders[cur].name);
+      return '<div class="sview"><div class="pstrip" role="tablist" aria-label="폴더">' + folders.map(function (f) {
+          var nw = files.some(function (x) { return x.folder === f.id && isNew(x.at); });
+          return '<button type="button" role="tab" class="chip' + (f.id === cur ? ' on' : '') + '" aria-selected="' + (f.id === cur) + '" data-pgo="' + f.id + '">' + h(f.name) + (nw ? '<i class="cdot" title="새 자료"></i>' : '') + '</button>'; }).join('') +
+        '</div><div class="pcard' + (S.stripOpen ? '' : ' closed') + '" role="tabpanel" aria-label="' + name + ' 폴더">' +
+        page('<button type="button" class="sub ftoggle" data-ftoggle aria-expanded="' + !!S.stripOpen + '">' + ico('chev') + (S.stripOpen ? '파일 접기' : '파일 보기') + '</button>') + '</div></div>';
+    }
+    var stripView = S.view === 'strip';
     if (q) {
       var hit = files.map(function (x) { return { x: x, s: score(x, q) }; }).filter(function (r) { return r.s > 0; }).sort(function (a, b) { return b.s - a.s || (b.x.at || 0) - (a.x.at || 0); }).map(function (r) { return r.x; });
       html = '<div class="fpage"><div class="fpage-hd"><button type="button" class="ghost back" data-back>' + ico('arrow') + '전체 폴더</button><h2>검색 결과</h2><span class="cnt">' + hit.length + '개</span></div><div class="flist">' + pkAll('lib', hit) +
         (hit.map(function (x) { return fileRow(x, true); }).join('') || '<div class="empty">"' + h(q) + '"에 맞는 파일이 없습니다. 낱말을 줄이거나 띄어서 찾아 보세요.</div>') + '</div></div>';
     } else if (!folders.length) html = '';
+    else if (stripView) { if (!cur) cur = S.cur = S.folders[S.lastCur] ? S.lastCur : folders[0].id; S.lastCur = cur; html = sview(); }
     else if (cur && POP) html = tiles() + popup(folders, cur, page);
     else html = cur ? page() : tiles();
-    document.body.classList.toggle('popping', !!(cur && POP && !q));
+    document.body.classList.toggle('popping', !!(cur && POP && !q && !stripView));
     document.querySelector("nav.tabs").classList.toggle("many", S.admin);
-    document.querySelector('main').classList.toggle('home', !q && !cur && (S.tab || 'lib') === 'lib');
+    document.querySelector('main').classList.toggle('home', !q && (!cur || stripView) && (S.tab || 'lib') === 'lib');
     var emptyMsg = S.admin ? '<p class="note">폴더를 만드는 중입니다...</p>' :
       '<div class="folder" style="padding:20px"><b>아직 올라온 자료가 없습니다.</b>' +
       '<p class="note" style="margin:4px 0 16px">교무운영부 관리자가 먼저 관리자 코드로 들어가 폴더와 자료를 올리면 여기에 나타납니다.</p>' +
