@@ -1383,7 +1383,7 @@ html[data-g="on"] .gate-mark { box-shadow:0 10px 30px rgba(18,38,28,.25); }
   function loadRoster() {
     if (window.Roster) return Promise.resolve(window.Roster);
     return rosterLib = rosterLib || new Promise(function (ok, no) {
-      var s = document.createElement('script'); s.src = 'roster.js?v=1';
+      var s = document.createElement('script'); s.src = 'roster.js?v=2';
       s.onload = function () { ok(window.Roster); }; s.onerror = function () { rosterLib = null; s.remove(); no(new Error('읽기 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요')); };
       document.head.appendChild(s);
     });

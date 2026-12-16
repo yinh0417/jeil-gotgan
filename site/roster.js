@@ -641,10 +641,10 @@
       const nearest = (arr, n) => arr.reduce((best, c) =>
         best < 0 || Math.abs(c - n) < Math.abs(best - n) ? c : best, -1);
       function headers(r) {
-        const out = { n: [], d: [], g: [], c: [], a: [], b: [], u: [] };
+        const out = { n: [], d: [], g: [], c: [], a: [], b: [], u: [], v: [] };
         r.forEach((s, c) => {
           const k = hkey(s);
-          if (NAME.has(k)) out.n.push(c);
+          if (NAME.has(k)) { out.n.push(c); if (/\(부\)/.test(key(s))) out.v.push(c); }
           if (DEPT.has(k)) out.d.push(c);
           if (DUTY.has(k)) out.u.push(c);
           if (k === '학년') out.g.push(c);
@@ -670,6 +670,7 @@
         if (usable.has(ri)) return;
         const nonempty = row.filter(Boolean);
         if (nonempty.some(s => STUDENT.test(key(s))) || (ri < 3 && nonempty.length <= 2 && nonempty.some(s => s.length < 40 && TITLE.test(s)))) student = true;
+        if (nonempty.length && new Set(nonempty).size === 1) { const td = chartDept(nonempty[0], known); if (td) { ctxDept = td; return; } }
         const h = headers(row), below = rows[ri + 1] || [], bh = headers(below);
         const combo = headers(combined(row, below));
         const lowerHeader = Object.values(bh).some(a => a.length) ||
@@ -688,20 +689,25 @@
           }
           return;
         }
-        if (new Set(nonempty).size === 1) { const td = chartDept(nonempty[0], known); if (td) { ctxDept = td; return; } }
         if (!active || !nonempty.length) return;
-        const { n, d, g, c, a, b, u } = active;
+        const { n, d, g, c, a, b, u, v = [] } = active;
+        const per = n.length > 1 && n.every((x, i) => !i || x - n[i - 1] === n[1] - n[0]) ? n[1] - n[0] : 0;
+        const lead = per > 1 && [d, g, c, u].some(arr => arr.some(x => x < n[0]));
         let count = 0, attempted = false;
         for (const [i, col] of n.entries()) {
           if (!row[col]) continue;
           attempted = true;
           const left = i ? n[i - 1] : -1, right = n[i + 1] ?? Infinity;
-          const own = arr => arr.filter(x => x > left && x < right && nearest(n, x) === col);
+          // (부서·직책·이름)처럼 같은 묶음이 옆으로 되풀이되면, 그 이름이 속한 묶음 안의 칸만 쓴다
+          const own = arr => {
+            if (per) { const blk = arr.filter(x => lead ? x > col - per && x < col : x > col && x < col + per); if (blk.length) return blk; }
+            return arr.filter(x => x > left && x < right && nearest(n, x) === col);
+          };
           const dc = nearest(own(d), col), gc = nearest(own(g), col);
           const rc = nearest(own(c), col), uc = nearest(own(u), col);
           const own_ = deptClean(row[dc], known), dept = own_ || chartDept(row[uc], known) || ctxDept;
           const room = classRoom(row[rc], row[gc]), raw = rc >= 0 && !room && /\d/.test(row[rc]) ? row[rc].replace(/\s+/g, ' ').slice(0, 20) : '';
-          for (const p of names(row[col], true, known)) { add({ ...p, w: own_ ? 3 : 1, hint: raw }, dept, room, ti, ri, col, 'header'); count++; }
+          for (const p of names(row[col], true, known)) { add({ ...p, w: own_ ? 3 : v.includes(col) ? 0.25 : 1, hint: raw }, dept, room, ti, ri, col, 'header'); count++; }
         }
         for (const col of a) {
           const rc = nearest(c.filter(x => !a.includes(x)), col), gc = nearest(g, rc < 0 ? col : rc);
@@ -834,6 +840,15 @@
     for (const e of people) {
       const longer = [...new Set(full.filter(d => d !== e.dept && d.endsWith(e.dept)))];
       if (e.dept && longer.length === 1) e.dept = longer[0];
+    }
+    // 한 문서 안에서 "스마트팜과"·"스마트팜부"처럼 끝 글자만 다르게 쓴 부서는 많이 쓴 쪽 하나로 맞춘다
+    const stem = d => d.replace(/(?:부|과)$/, ''), tally = new Map();
+    for (const e of people) if (e.dept) tally.set(e.dept, (tally.get(e.dept) || 0) + 1);
+    for (const e of people) {
+      if (!e.dept || known.has(key(e.dept))) continue;
+      const best = [...tally].filter(([d]) => d !== e.dept && stem(d) === stem(e.dept)).sort((a, b) => b[1] - a[1] || /부$/.test(b[0]) - /부$/.test(a[0]))[0];
+      const mine = tally.get(e.dept) || 0;
+      if (best && (best[1] > mine || (best[1] === mine && /부$/.test(best[0])))) e.dept = best[0];
     }
     const rooms = new Set(), mostly = people.filter(p => p.dept).length > people.length / 2;
     return { people: people.map(({ name, dept, room, check }) => {
